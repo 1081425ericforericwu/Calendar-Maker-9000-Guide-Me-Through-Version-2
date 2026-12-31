@@ -9,9 +9,9 @@ import { createHash, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const MAX = 120_000;                                       // letters in one question
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-const clean = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+const clean = s => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');       // big letters, spaces and dots don't matter
 const hash = s => createHash('sha256').update(s).digest();
-const SCRAMBLED = { salt: 'd453c132668d6e96c2679de079f86540', key: '6ebd8e08387104b1c84aafe4ad4ff82e2089d78d0c2157581c1189bcad7d307a' };
+const SCRAMBLED = { salt: '889120c72ea13b36390e1f40550f1394', key: 'b2341974d2fdab3ca79caac915bc09096101658d6ba555e36eb7ed2fcea90c9a' };
 const rightCode = typed => {
   const own = clean(process.env.FAMILY_CODE), said = clean(typed).slice(0, 200);
   if (own) return timingSafeEqual(hash(said), hash(own));
@@ -31,6 +31,7 @@ export default async req => {
   let body;
   try { body = await req.json(); } catch { return reply(400, { error: 'bad_request' }); }
   if (!rightCode(body?.code)) return reply(401, { error: 'wrong_code' });
+  if (body.check === true) return reply(200, { ok: true });                    // the code page: is this code right?
   if (typeof body.prompt !== 'string' || !body.prompt) return reply(400, { error: 'bad_request' });
   if (body.prompt.length > MAX) return reply(413, { error: 'too_long' });
 
