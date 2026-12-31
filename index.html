@@ -6324,39 +6324,29 @@ CM.voice = (input, save) => {
   when.append(weekRow, dayRow, dayError);
 
   // ---------- What time? ----------
-  const time = card('q-when-time', 'What time does it start?'), startRow = make('div', 'q-row q-own'), timeError = problem();
-  // Two drop-downs, hours and minutes, for the time and for how long (the maker's idea).
-  const drop = (row, id, label, options, changed) => {
-    const s = make('select', 'q-drop'), l = make('label', '', label);
-    s.id = l.htmlFor = id; for (const [value, text] of options) s.add(new Option(text, value));
-    s.onchange = changed; row.append(l, s); return s;
-  };
-  // Talk can say other minutes, like 3:10. Then that one is in the list too, until something else is picked.
-  const pick = (s, n, text) => {
-    s.querySelector('.extra')?.remove();
-    if (![...s.options].some(o => +o.value === n)) { const o = new Option(text, n); o.className = 'extra'; s.add(o, [...s.options].findIndex(x => +x.value > n)); }
-    s.value = n;
-  };
-  const two = n => String(n).padStart(2, '0'), QUARTERS = [0, 15, 30, 45], clear = () => { timeError.textContent = ''; };
-  const startHour = drop(startRow, 'q-start-hour', 'Hour', Array.from({ length: 24 }, (_, h) => [h, `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`]), clear);
-  const startMin = drop(startRow, 'q-start-min', 'Minutes', QUARTERS.map(m => [m, two(m)]), clear);
-  const start = {                                          // "15:30", like a time box
-    get value() { return `${two(startHour.value)}:${two(startMin.value)}`; },
-    set value(v) { const [h, m] = v.split(':').map(Number); startHour.value = h; pick(startMin, m, two(m)); },
-    focus: () => startHour.focus(),
-  };
-  time.append(startRow, timeError);
+  const time = card('q-when-time', 'What time does it start?'), start = make('input', 'q-big q-time'), timeError = problem();
+  start.type = 'time'; start.id = 'q-start'; start.setAttribute('aria-label', 'What time does it start?');
+  start.oninput = () => { timeError.textContent = ''; }; start.onkeydown = nextOnEnter;
+  time.append(start, timeError);
 
   // ---------- How long? ----------
-  const long = card('q-long', 'How long is it?'), quick = make('div', 'q-row'), own = make('div', 'q-row q-own'), longError = problem();
-  const hours = drop(own, 'q-hours', 'Hours', Array.from({ length: 24 }, (_, h) => [h, h]), () => markLong()), mins = drop(own, 'q-mins', 'Minutes', QUARTERS.map(m => [m, m]), () => markLong());
-  const length = () => (+hours.value || 0) * 60 + (+mins.value || 0);
-  const setLength = n => { hours.value = Math.floor(n / 60); pick(mins, n % 60, n % 60); markLong(); };
-  for (const [text, n] of [['15 minutes', 15], ['30 minutes', 30], ['45 minutes', 45], ['1 hour', 60], ['2 hours', 120]]) {
-    const b = make('button', 'q-pick', text); b.dataset.len = n; b.onclick = () => setLength(n); quick.append(b);
-  }
-  function markLong() { longError.textContent = ''; for (const b of quick.children) b.setAttribute('aria-pressed', +b.dataset.len === length()); }
-  long.append(quick, own, longError);
+  // Only two drop-downs, hours and minutes (the maker's idea). No buttons, and not for the start time.
+  const long = card('q-long', 'How long is it?'), own = make('div', 'q-row q-own'), longError = problem();
+  const drop = (id, label, numbers) => {
+    const s = make('select', 'q-drop'), l = make('label', '', label);
+    s.id = l.htmlFor = id; for (const n of numbers) s.add(new Option(n, n));
+    s.onchange = () => { longError.textContent = ''; }; own.append(l, s); return s;
+  };
+  const hours = drop('q-hours', 'Hours', Array.from({ length: 24 }, (_, h) => h)), mins = drop('q-mins', 'Minutes', [0, 15, 30, 45]);
+  const length = () => +hours.value * 60 + +mins.value;
+  const setLength = n => {
+    hours.value = Math.floor(n / 60); longError.textContent = '';
+    // Talk can say other minutes, like 20. Then that one is in the list too, until something else is picked.
+    const m = n % 60; mins.querySelector('.extra')?.remove();
+    if (m % 15) { const o = new Option(m, m); o.className = 'extra'; mins.add(o, Math.floor(m / 15) + 1); }
+    mins.value = m;
+  };
+  long.append(own, longError);
 
   const called = () => name.value.trim();
   const clearErrors = () => { for (const e of [nameError, dayError, timeError, longError, heard]) e.textContent = ''; };
@@ -6385,6 +6375,7 @@ CM.voice = (input, save) => {
     clearErrors();
     if (!called()) nameError.textContent = 'Type an activity, tap one, or say it.';
     if (!days.size) dayError.textContent = 'Tap at least one day.';
+    if (!start.value) timeError.textContent = 'Pick a time, like 3:00 PM.';
     if (n < 1 || n > 1439) longError.textContent = 'Pick how long it is, like 30 minutes.';
     const wrong = [nameError, dayError, timeError, longError].find(e => e.textContent);
     if (wrong) { (wrong === nameError ? name : wrong).scrollIntoView({ block: 'nearest' }); if (wrong === nameError) name.focus(); return false; }
