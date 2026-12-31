@@ -915,7 +915,7 @@ button.use-time.use-time,dialog button.use-time.use-time{min-height:40px;margin:
 .show-nova{width:0;height:0;z-index:4}.show-nova i{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border:8px solid var(--c);border-radius:50%}
 /* The surprises you can play (games.js) */
 #home-show .show-game{z-index:2}.gaming{touch-action:none}.gaming :is(#home-stickers,#home-bubbles){visibility:hidden}
-.show-how{left:50%;bottom:96px;z-index:5;width:max-content;max-width:calc(100vw - 24px);transform:translateX(-50%);padding:10px 22px;border:3px solid #000;border-radius:16px;background:#ffe03a;color:#1a1240;box-shadow:0 0 0 3px #fff;font:400 clamp(18px,2.4vw,30px)/1.2 Russo,var(--title);text-align:center}
+.show-how{left:50%;bottom:132px;z-index:5;width:max-content;max-width:calc(100vw - 24px);transform:translateX(-50%);padding:10px 22px;border:3px solid #000;border-radius:16px;background:#ffe03a;color:#1a1240;box-shadow:0 0 0 3px #fff;font:400 clamp(18px,2.4vw,30px)/1.2 Russo,var(--title);text-align:center}
 .show-score{left:0;right:0;bottom:12%;z-index:5;text-align:center;color:#ffe03a;font:400 clamp(30px,5vw,64px)/1.15 Russo,var(--title);-webkit-text-stroke:9px #07061a;paint-order:stroke fill}
 .show-crack{inset:0;z-index:5}.show-crack path{fill:none;stroke:#000a;stroke-width:9}.show-crack path+path{stroke:#fff;stroke-width:3.5}
 .show-shadow{z-index:1;border-radius:50%;background:radial-gradient(closest-side,#000,#0000)}
@@ -5874,8 +5874,11 @@ CM.voice = (input, save) => {
     k.kick(0, .5); if (step % 2) k.snare(0, .25);
     [1, 1.5, 2].forEach(x => k.tone('sawtooth', n * x, 0, .4, .1, { many: 3, low: [5000, 700], q: 2, still: 1 }));
   }
+  const lately = {};
   function play(name, { side = 0, step = 0 } = {}) {
     if (!SOUNDS[name]) return false;
+    // The same sound ten times at once only makes the computer slow
+    const now = performance.now(); if (now - lately[name] < 80) return true; lately[name] = now;
     try { const out = start(side, LEVEL[name] || 1), hi = .92 + Math.random() * .2; SOUNDS[name](kit(c, out, hi)); if (step) tune(kit(c, start(0, .8), 1), step); } catch {}
     return true;
   }
@@ -6377,7 +6380,7 @@ CM.voice = (input, save) => {
   function clear() {
     if (stage) ended = performance.now();
     timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(frame); moves.forEach(m => m.cancel()); moves = [];
-    stage?.remove(); stage = null; exit.remove(); home.classList.remove('dancing', 'gaming'); game = null;
+    stage?.remove(); stage = null; exit.remove(); home.classList.remove('dancing', 'gaming', 'resting'); game = null;
   }
   function stop() { clear(); if (!quiet) CM.boom.hushClips(); hushMusic?.(); hushMusic = null; }
   const at = (s, what) => timers.push(setTimeout(() => { if (home.hidden) stop(); else if (stage) what(); }, s * 1000 * slow));
@@ -6409,7 +6412,8 @@ CM.voice = (input, save) => {
     e.firstChild.animate([{ scale: 4.5, opacity: 0, rotate: '-6deg', easing: 'cubic-bezier(.7,0,1,.6)' }, { scale: .92, opacity: 1, rotate: '0deg', offset: .16 }, { scale: 1.04, offset: .22, translate: '7px -4px' }, { scale: 1, offset: .28, translate: '-4px 3px' }, { scale: 1, offset: .32, translate: '0 0' }, { scale: 1.07, opacity: 1, offset: .86, easing: 'cubic-bezier(.6,0,1,.5)' }, { scale: 2.6, opacity: 0 }], { duration: long * 1000, fill: 'both' }).onfinish = () => e.remove();
     timers.push(setTimeout(() => { if (stage) shake(must ? 14 : 7, 250); }, long * 160));
   }
-  const shake = (px, ms = 420) => home.querySelectorAll('#home-wall,#home-stickers,.home-art').forEach(e => e.animate([0, 1, -1, .7, -.6, .3, 0].map(n => ({ translate: `${n * px * .5}px ${-n * px}px` })), { duration: ms }));
+  let shaking = -9999;
+  const shake = (px, ms = 420) => performance.now() - shaking < (ease < .75 ? 900 : 220) && px < 24 || (shaking = performance.now(), 0) || home.querySelectorAll('#home-wall,#home-stickers,.home-art').forEach(e => e.animate([0, 1, -1, .7, -.6, .3, 0].map(n => ({ translate: `${n * px * .5}px ${-n * px}px` })), { duration: ms }));
 
   // A ring of light that gets bigger, for everything that lands hard
   function ring(x, y, big = 1) { const e = add('show-shock'); e.style.left = x + 'px'; e.style.top = y + 'px'; e.animate([{ scale: 0, opacity: 1 }, { scale: 5 * big, opacity: 0 }], { duration: 600, easing: 'ease-out', fill: 'both' }).onfinish = () => e.remove(); }
@@ -6438,21 +6442,28 @@ CM.voice = (input, save) => {
   }
 
   // Confetti, sparks and fire: little pieces that fly, fall and fade
-  let bits = [];
-  const burst = (x, y, n, fast, more = {}) => { for (let i = 0; i < n && bits.length < 900; i++) { const a = Math.random() * 6.283, v = fast * Math.sqrt(Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(3, 7), c: any(more.colors || COLORS), life: between(.9, 1.7), age: 0, fall: 260, spin: between(-8, 8), ...more.bit }); } };
+  /* NEVER PAUSE (the maker, Dec 30: fast clicking made it stand still). `ease` is 1 on a quick computer and goes down to .2 when the pictures come too slowly:
+     then there is less glitter, and the page behind the show stands still. Every click still counts. */
+  let bits = [], ease = 1;
+  const room = () => 150 + 750 * ease;
+  function pace(ms) { ease = Math.max(.2, Math.min(1, ease + (ms > 45 ? -.12 : ms > 30 ? -.04 : ms < 22 ? .02 : .005))); home.classList.toggle('resting', ease < .75); }
+  // Drawing an emoji again and again is very slow, so each one is drawn once and then copied
+  const emoji = {};
+  const stamp = t => { if (emoji[t]) return emoji[t]; const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 72; g.font = '52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 36, 38); return emoji[t] = c; };
+  const burst = (x, y, n, fast, more = {}) => { n = Math.ceil(n * ease); for (let i = 0; i < n && bits.length < room(); i++) { const a = Math.random() * 6.283, v = fast * Math.sqrt(Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(3, 7), c: any(more.colors || COLORS), life: between(.9, 1.7), age: 0, fall: 260, spin: between(-8, 8), ...more.bit }); } };
   function firework(x, y, size = 1) { const two = [any(COLORS), any(COLORS)]; burst(x, y, 70, 430 * size, { colors: two, bit: { dot: true, fall: 150 } }); burst(x, y, 24, 200 * size, { colors: ['#fff'], bit: { dot: true, fall: 90 } }); }
   function paint(cv) {
-    const g = cv.getContext('2d'), k = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    const g = cv.getContext('2d'), W = innerWidth, H = innerHeight, k = Math.min(2, devicePixelRatio || 1, Math.max(.7, Math.sqrt(1.6e6 / (W * H))));
     cv.width = W * k; cv.height = H * k; g.scale(k, k); bits = [];
     let last = performance.now();
     const draw = now => {
-      const dt = Math.min(.05, (now - last) / 1000); last = now; g.clearRect(0, 0, W, H);
+      pace(now - last); const dt = Math.min(.05, (now - last) / 1000); last = now; g.clearRect(0, 0, W, H);
       bits = bits.filter(b => (b.age += dt) < b.life && b.y < H + 40);
       for (const b of bits) {
         b.vy += b.fall * dt; b.vx *= 1 - .9 * dt; if (b.dot) b.vy *= 1 - .9 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
         g.globalAlpha = Math.min(1, (b.life - b.age) * 2); g.fillStyle = b.c;
         if (b.dot) { g.beginPath(); g.arc(b.x, b.y, b.r * (1 - b.age / b.life * .6), 0, 7); g.fill(); }
-        else if (b.t) { g.save(); g.translate(b.x, b.y); g.rotate(Math.sin(b.age * b.spin) * .6); g.font = `${b.r * 2.6}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(b.t, 0, 0); g.restore(); }
+        else if (b.t) { g.save(); g.translate(b.x, b.y); g.rotate(Math.sin(b.age * b.spin) * .6); const q = b.r * 3.6; g.drawImage(stamp(b.t), -q / 2, -q / 2, q, q); g.restore(); }
         else if (b.ring) { g.lineWidth = 2.5; g.strokeStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r * (.5 + b.age / b.life), 0, 7); g.stroke(); }
         else { g.save(); g.translate(b.x, b.y); g.rotate(b.age * b.spin); g.fillRect(-b.r, -b.r * .6, b.r * 2, b.r * 1.2); g.restore(); }
       }
@@ -6461,7 +6472,7 @@ CM.voice = (input, save) => {
     };
     frame = requestAnimationFrame(draw);
   }
-  const cannons = () => { for (const x of [0, innerWidth]) for (let i = 0; i < 90; i++) { const s = x ? -1 : 1; bits.push({ x, y: innerHeight * .75, vx: s * between(120, innerWidth * .9), vy: -between(300, 900), r: between(4, 9), c: any(COLORS), life: between(1.6, 2.8), age: 0, fall: 620, spin: between(-10, 10) }); } };
+  const cannons = () => { for (const x of [0, innerWidth]) for (let i = 0; i < 90 * ease; i++) { const s = x ? -1 : 1; bits.push({ x, y: innerHeight * .75, vx: s * between(120, innerWidth * .9), vy: -between(300, 900), r: between(4, 9), c: any(COLORS), life: between(1.6, 2.8), age: 0, fall: 620, spin: between(-10, 10) }); } };
 
   // Stickers fly from far away right at you, like going through a tunnel in space
   function fly(n, seconds = 1.2) {
@@ -6584,27 +6595,38 @@ CM.voice = (input, save) => {
   const mouse = { x: 0, y: 0 };
   home.addEventListener('pointermove', e => {
     mouse.x = e.clientX; mouse.y = e.clientY; if (stage?.dataset.game && !TRAIL[stage.dataset.show]) return;
-    if (!stage || calm() || bits.length > 800 || Math.hypot(e.clientX - lastX, e.clientY - lastY) < 14) return;
+    if (!stage || calm() || bits.length > room() * .8 || Math.hypot(e.clientX - lastX, e.clientY - lastY) < 14) return;
     lastX = e.clientX; lastY = e.clientY; for (let i = 0; i < 2; i++) glitter(lastX + between(-10, 10), lastY + between(-10, 10));
   });
   // An explosion (the maker's idea): a ball of fire, rings, smoke, sparks, a shake and a boom
+  let lastBang = -9999;
   function explode(x, y) {
+    // Clicks that come faster than the computer can draw a whole explosion give a small one
+    const now = performance.now(), many = stage.querySelectorAll('.show-bang'); if (now - lastBang < 70 + 200 * (1 - ease)) { burst(x, y, 14, 520, { colors: ['#ffd12e', '#ff8a2a', '#fff'], bit: { dot: true, r: 6, fall: 420 } }); return; }
+    lastBang = now; if (many.length > 1 + 4 * ease) many[0].remove();
     const e = add('show-bang', '<i></i><i></i><b></b>'); e.style.left = x + 'px'; e.style.top = y + 'px'; setTimeout(() => e.remove(), 900);
     const [one, two, ball] = e.children, big = Math.min(innerWidth, innerHeight) / 260;
     [one, two].forEach((r, i) => r.animate([{ scale: 0, opacity: 1 }, { scale: big * (i ? 2.2 : 3.2), opacity: 0 }], { duration: 650, delay: i * 90, easing: 'ease-out', fill: 'both' }));
     ball.animate([{ scale: .1, rotate: '0deg' }, { scale: big * 1.3, rotate: '25deg', offset: .3 }, { scale: big * 1.45, rotate: '40deg', opacity: 1, offset: .55 }, { scale: big * .8, rotate: '60deg', opacity: 0 }], { duration: 620, easing: 'ease-out', fill: 'both' });
     burst(x, y, 45, 720, { colors: ['#ffd12e', '#ff8a2a', '#ff4b2e', '#fff'], bit: { dot: true, r: between(5, 9), fall: 420 } });
     burst(x, y, 16, 170, { colors: ['#6b6480', '#8c86a0', '#4a4560'], bit: { dot: true, r: 20, fall: -110, life: 1.5 } });
-    const kind = blasts++ % 3; e.style.filter = ['none', 'hue-rotate(165deg)', 'hue-rotate(255deg)'][kind];                       // fire, electric, purple
-    stage.animate([{ scale: 1 }, { scale: 1.035, offset: .25 }, { scale: 1 }], { duration: 260 });
+    const kind = blasts++ % 3; if (ease > .6) e.style.filter = ['none', 'hue-rotate(165deg)', 'hue-rotate(255deg)'][kind];                       // fire, electric, purple
+    if (ease > .75) stage.animate([{ scale: 1 }, { scale: 1.035, offset: .25 }, { scale: 1 }], { duration: 260 });
     shake(12, 350); sound(['bang', 'bang2', 'bang3'][kind], { side: x / innerWidth * 2 - 1 });
   }
   /* The power meter (the maker: "make the surprises more cooler"). A click gives 1 power, a target 3. At 5 comes the MEGA BLAST (the maker: 5 clicks).
      Targets fly by while the show plays. The most explosions ever is kept in this browser. */
-  let blasts = 0, count = 0, power = 0, best = 0, meter = null; const FULL = 5; let blastAt = -9999;
+  let blasts = 0, count = 0, power = 0, early = 0, best = 0, meter = null; const FULL = 5; let blastAt = -9999;
   try { best = +localStorage.getItem('cm9000guide2.blasts') || 0; } catch {}
   function gauge() { if (!meter?.isConnected) return; const [n, b] = meter.querySelectorAll('span'); n.textContent = `Explosions: ${count}`; b.textContent = count > best ? 'New record!' : best ? `Record: ${best}` : 'Click to blast!'; meter.querySelector('u b').style.scale = `${Math.min(1, power / FULL)} 1`; }
-  function score(n, x, y) { count++; power = Math.min(FULL, power + n); if (power >= FULL && performance.now() - blastAt > 2200) { blastAt = performance.now(); power = 0; mega(x, y); } gauge(); }          // one blast at a time
+  // One blast at a time. When the power is full too early, the blast goes off by itself as soon as it can. `won` is for the surprises you can play.
+  let waiting = false, spotX = 0, spotY = 0;
+  function charged(n, x, y, tell, won) {
+    power = Math.min(FULL, power + n); spotX = x; spotY = y;
+    if (power >= FULL && !waiting) { const go = () => { waiting = false; if (over()) return; blastAt = performance.now(); power = 0; mega(spotX, spotY); won?.(); tell(); }, over = () => !meter?.isConnected, wait = 2200 - (performance.now() - blastAt); if (wait <= 0) go(); else { waiting = true; later(wait, go); } }
+    tell();
+  }
+  function score(n, x, y) { count++; charged(n, x, y, gauge); }
   const plus = (text, x, y) => { const e = add('show-plus', text); e.style.left = Math.max(4, Math.min(innerWidth - 150, x - 50)) + 'px'; e.style.top = y - 30 + 'px'; e.animate([{ scale: 0 }, { scale: 1.3, offset: .2 }, { scale: 1, offset: .6 }, { translate: '0 -80px', opacity: 0 }], { duration: 900, fill: 'both' }).onfinish = () => e.remove(); };
   function target() {
     if (stage.querySelectorAll('.show-target').length > 2) return;
@@ -6619,7 +6641,7 @@ CM.voice = (input, save) => {
   let level = 0, kinds = [];
   const later = (ms, what) => timers.push(setTimeout(() => { if (stage) what(); }, ms));
   const gone = (e, frames, o) => { e.animate(frames, { fill: 'both', ...o }).onfinish = () => e.remove(); return e; };
-  function suck(x, y, colors) { const d = Math.min(innerWidth, innerHeight) * .5; for (let i = 0; i < 60 && bits.length < 850; i++) { const a = i / 60 * 6.283; bits.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.cos(a) * d * 1.7, vy: -Math.sin(a) * d * 1.7, r: 8, c: any(colors), age: 0, life: .62, fall: 0, dot: true }); } }
+  function suck(x, y, colors) { const d = Math.min(innerWidth, innerHeight) * .5; for (let i = 0; i < 60 && bits.length < room(); i++) { const a = i / 60 * 6.283; bits.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.cos(a) * d * 1.7, vy: -Math.sin(a) * d * 1.7, r: 8, c: any(colors), age: 0, life: .62, fall: 0, dot: true }); } }
   function nova(x, y, colors) { const big = Math.hypot(innerWidth, innerHeight) / 90, n = add('show-nova', colors.map(c => `<i style="--c:${c}"></i>`).join('')); n.style.left = x + 'px'; n.style.top = y + 'px'; [...n.children].forEach((r, i) => r.animate([{ scale: 0, opacity: 1 }, { scale: big, opacity: 0 }], { duration: 900 + i * 180, delay: i * 90, easing: 'cubic-bezier(.1,.7,.4,1)', fill: 'both' })); setTimeout(() => n.remove(), 2000); }
   // Cracks in the "glass" of the screen
   function cracks(x, y) {
@@ -6651,7 +6673,7 @@ CM.voice = (input, save) => {
     // A volcano of stickers
     volcano(x, y, W, H) {
       const all = Object.keys(CM.mural.stickers); shake(8, 700); suck(x, H, FIRE3);
-      later(700, () => { for (let i = 0; i < 44; i++) { const q = Math.min(W, H) * between(.1, .24), e = put(any(all), q, x, H + q), dx = between(-.65, .65) * W, up = between(.55, 1.15) * H; gone(e, [{ translate: '0 0', rotate: '0deg', scale: .3, easing: 'cubic-bezier(.1,.7,.4,1)' }, { translate: `${dx * .6}px ${-up}px`, rotate: between(-300, 300) + 'deg', scale: 1, offset: .45, easing: 'cubic-bezier(.6,0,.9,.4)' }, { translate: `${dx}px ${q * 3}px`, rotate: between(-700, 700) + 'deg', scale: 1 }], { duration: between(1300, 1900), delay: i * 14 }); } for (let i = 0; i < 12; i++) later(i * 70, () => { for (let n = 0; n < 16 && bits.length < 880; n++) bits.push({ x: x + between(-30, 30), y: H, vx: between(-420, 420), vy: between(-1300, -700), r: between(6, 15), c: any(FIRE3), age: 0, life: between(.9, 1.6), fall: 1100, dot: true }); }); });
+      later(700, () => { for (let i = 0; i < 44; i++) { const q = Math.min(W, H) * between(.1, .24), e = put(any(all), q, x, H + q), dx = between(-.65, .65) * W, up = between(.55, 1.15) * H; gone(e, [{ translate: '0 0', rotate: '0deg', scale: .3, easing: 'cubic-bezier(.1,.7,.4,1)' }, { translate: `${dx * .6}px ${-up}px`, rotate: between(-300, 300) + 'deg', scale: 1, offset: .45, easing: 'cubic-bezier(.6,0,.9,.4)' }, { translate: `${dx}px ${q * 3}px`, rotate: between(-700, 700) + 'deg', scale: 1 }], { duration: between(1300, 1900), delay: i * 14 }); } for (let i = 0; i < 12; i++) later(i * 70, () => { for (let n = 0; n < 16 && bits.length < room(); n++) bits.push({ x: x + between(-30, 30), y: H, vx: between(-420, 420), vy: between(-1300, -700), r: between(6, 15), c: any(FIRE3), age: 0, life: between(.9, 1.6), fall: 1100, dot: true }); }); });
     },
     // One explosion starts the next one, all over the screen
     chain(x, y, W, H) { later(500, () => { for (let i = 0; i < 11; i++) later(i * 120, () => { const a = i * 2.4, d = Math.min(W, H) * .07 * i; const px = Math.max(40, Math.min(W - 40, x + Math.cos(a) * d * 1.5)), py = Math.max(40, Math.min(H - 40, y + Math.sin(a) * d)); explode(px, py); firework(px, py, .7); }); }); },
@@ -6693,8 +6715,11 @@ CM.voice = (input, save) => {
       later(650, () => { for (const e of [stage, ...home.querySelectorAll('#home-wall,#home-stickers')]) moves.push(e.animate([{ rotate: '0deg', scale: 1 }, { rotate: '180deg', scale: .55, offset: .4 }, { rotate: '200deg', scale: .55, offset: .55 }, { rotate: '360deg', scale: 1 }], { duration: 1500, easing: 'ease-in-out' })); fly(14, 1.2); });
     },
   }, FIRE3 = ['#ffd12e', '#ff8a2a', '#ff4b2e', '#fff'];
+  const HIDES = ['flip', 'slime', 'ice', 'paint', 'smash', 'planet', 'tornado', 'stampede'];
   function mega(x, y) {
     const W = innerWidth, H = innerHeight; if (!kinds.length) { const was = stage.dataset.blast; kinds = Object.keys(BLASTS).sort(() => Math.random() - .5); if (kinds.at(-1) === was) kinds.reverse(); }
+    // In a surprise you can play, the blasts that hide the game wait for a show
+    if (stage.dataset.game && HIDES.includes(kinds.at(-1))) kinds.push(any(Object.keys(BLASTS).filter(k => !HIDES.includes(k) && k !== stage.dataset.blast)));
     const kind = kinds.pop(), n = Math.min(level++, LEVELS.length - 1); stage.dataset.blast = kind; sound('mega'); BLASTS[kind](x, y, W, H);
     later(700, () => {
       const t = add('show-mega', LEVELS[n]); t.style.setProperty('--big', 1 + n * .07); t.style.color = ['#ffe03a', '#7dff5a', '#38d6ff', '#ff8a2a', '#ff5fe0'][n];
@@ -6706,10 +6731,10 @@ CM.voice = (input, save) => {
   }
   home.addEventListener('pointerdown', e => {
     if (!stage || calm() || e.target.closest('#home-exit, #home-voice')) return;
-    mouse.x = e.clientX; mouse.y = e.clientY; if (game) return game.down(e.clientX, e.clientY);
-    for (let i = 0; i < 45; i++) { const a = Math.random() * 6.283, v = between(80, 460); glitter(e.clientX, e.clientY, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(8, 18), life: between(.8, 1.6) }); }
+    mouse.x = e.clientX; mouse.y = e.clientY; if (game) return game.down(e.clientX, e.clientY); if (stage.dataset.game && meter?.isConnected) return;
+    for (let i = 0; i < 26 * ease && bits.length < room(); i++) { const a = Math.random() * 6.283, v = between(80, 460); glitter(e.clientX, e.clientY, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(8, 18), life: between(.8, 1.6) }); }
     const x = e.clientX, y = e.clientY; explode(x, y);
-    if (!meter?.isConnected) return;                                                            // not during GO! and the last curtain
+    if (!meter?.isConnected) { if (!home.classList.contains('dancing')) early++; return; }      // the clicks before the show fill the power bar too
     const hit = [...stage.querySelectorAll('.show-target')].find(t => { const b = t.getBoundingClientRect(); return x > b.x - 18 && x < b.right + 18 && y > b.y - 18 && y < b.bottom + 18; });
     if (hit) { hit.remove(); firework(x, y, 1.2); plus('+3 POWER', x, y); sound('hit', { side: x / innerWidth * 2 - 1 }); }
     score(hit ? 3 : 1, x, y);
@@ -6759,7 +6784,7 @@ CM.voice = (input, save) => {
       for (let i = 0; i < 20; i++) at(.2 + i * .14, () => {
         const q = Math.min(W, H) * between(.12, .34), e = giant(i % 5 ? 'planet' : 'star', q), x = between(W * .1, W * 1.2), y = H - q * .8, way = H * .7; e.style.left = '0'; e.style.top = '0'; e.style.filter = 'brightness(.8) sepia(.7) saturate(4) hue-rotate(-25deg)';
         e.animate([{ translate: `${x}px ${-q}px`, rotate: '0deg' }, { translate: `${x - way}px ${y}px`, rotate: '-500deg' }], { duration: 750, easing: 'ease-in', fill: 'both' }).onfinish = () => { e.remove(); if (!stage) return; shake(16, 300); burst(x - way + q / 2, H - 20, 34, 620, { colors: ['#ffd12e', '#ff8a2a', '#ff4b2e', '#fff'], bit: { dot: true, r: between(5, 11), fall: 500 } }); ring(x - way + q / 2, H - 20, .8); if (i % 3 === 0) sound('bang', { side: x / W * 2 - 1 }); };
-        const tail = () => { if (!e.isConnected || !stage) return; const b = e.getBoundingClientRect(); if (bits.length < 700) burst(b.x + b.width / 2, b.y + b.height / 2, 4, 90, { colors: ['#ffd12e', '#ff8a2a', '#ff4b2e'], bit: { dot: true, r: q * .13, fall: -60, life: .5 } }); at(.03, tail); }; tail();
+        const tail = () => { if (!e.isConnected || !stage) return; const b = e.getBoundingClientRect(); if (bits.length < room() * .75) burst(b.x + b.width / 2, b.y + b.height / 2, 4, 90, { colors: ['#ffd12e', '#ff8a2a', '#ff4b2e'], bit: { dot: true, r: q * .13, fall: -60, life: .5 } }); at(.03, tail); }; tail();
       });
       at(3.1, () => { sound('finish'); cannons(); word('DIRECT HIT!', 1.8); });
     },
@@ -6816,13 +6841,13 @@ CM.voice = (input, save) => {
       d.style.left = '0'; d.style.top = y + 'px'; sound('dragon');
       d.animate([{ translate: `${-size}px 0` }, { translate: '0 0', offset: .15 }, { translate: '-6px 0', rotate: '-8deg', offset: .25 }, { translate: '8px 0', rotate: '4deg', offset: .32 }, { translate: '0 0', rotate: '0deg', offset: .84 }, { translate: `${-size}px 0` }], { duration: 5000, fill: 'both' });
       at(.6, () => word('ROAR!', .9));
-      const t0 = 1.5; at(t0, () => { sound('finish'); shake(12, 1400); const from = performance.now(); const breathe = () => { const n = (performance.now() - from) / 1000 / slow; if (n > 2.1) return; const mx = size * .84, my = y + size * .33; for (let i = 0; i < 13 && bits.length < 900; i++) { const a = between(-.42, .34) + Math.sin(n * 5) * .16, v = between(.7, 1.5) * W; bits.push({ x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(8, 26), c: COLORS[(Math.floor(n * 9) + i) % 6], life: between(.7, 1.3), age: 0, fall: -120, spin: 0, dot: true }); } at(.025, breathe); }; breathe(); });
+      const t0 = 1.5; at(t0, () => { sound('finish'); shake(12, 1400); const from = performance.now(); const breathe = () => { const n = (performance.now() - from) / 1000 / slow; if (n > 2.1) return; const mx = size * .84, my = y + size * .33; for (let i = 0; i < 13 && bits.length < room(); i++) { const a = between(-.42, .34) + Math.sin(n * 5) * .16, v = between(.7, 1.5) * W; bits.push({ x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(8, 26), c: COLORS[(Math.floor(n * 9) + i) % 6], life: between(.7, 1.3), age: 0, fall: -120, spin: 0, dot: true }); } at(.025, breathe); }; breathe(); });
       at(2.3, () => word('FIRE!', 2)); at(3.7, () => cannons());
     },
     // Snow falls, a snowman grows giant, and then a snowball flies right at you.
     snow(W, H) {
       sound('snowman'); word('THE STORM IS COMING!', 1.3);
-      for (let i = 0; i < 26; i++) at(i * .15, () => { for (let j = 0; j < 8 && bits.length < 900; j++) bits.push({ x: between(0, W), y: -10, vx: between(-40, 40), vy: between(100, 260), r: between(3, 10), c: '#fff', life: 4, age: 0, fall: 60, spin: 0, dot: true }); });
+      for (let i = 0; i < 26; i++) at(i * .15, () => { for (let j = 0; j < 8 && bits.length < room(); j++) bits.push({ x: between(0, W), y: -10, vx: between(-40, 40), vy: between(100, 260), r: between(3, 10), c: '#fff', life: 4, age: 0, fall: 60, spin: 0, dot: true }); });
       const size = Math.min(W * .8, H * .86), e = giant('snowman', size); e.style.left = (W - size) / 2 + 'px'; e.style.top = H - size * .96 + 'px'; e.style.transformOrigin = '50% 95%';
       e.animate([{ scale: 0 }, { scale: .4, offset: .15 }, { scale: .35, offset: .25 }, { scale: .75, offset: .4 }, { scale: .68, offset: .5 }, { scale: 1.06, offset: .65 }, { scale: 1 }], { duration: 2000, delay: 400, fill: 'both' });
       const p = giant('penguin', size * .35); at(1.5, () => { cross(p, size * .35, -size * .35, W, H - size * .36, 2200, 26, 6); sound('penguin', { side: -.6 }); }); p.style.top = '-999px';
@@ -6906,7 +6931,7 @@ CM.voice = (input, save) => {
     castle(W, H) {
       add('show-night'); const z = Math.min(W * .95, H * .95), e = giant('castle', z); e.style.left = (W - z) / 2 + 'px'; e.style.top = H - z * .93 + 'px'; sound('castle'); shake(9, 1500); word('WE ARE UNDER ATTACK!', 1.4);
       e.animate([{ translate: `0 ${z}px` }, { translate: '0 0', offset: .4, easing: 'ease-out' }, { translate: '0 0' }], { duration: 4000, fill: 'both' });
-      for (let i = 0; i < 12; i++) at(.2 + i * .28, () => { const q = between(40, 90), s = giant('star', q), x = between(0, W); s.style.left = x + 'px'; s.style.top = -q + 'px'; s.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `${-H * .8}px ${H * 1.1}px`, rotate: '-400deg' }], { duration: 1000, easing: 'ease-in', fill: 'both' }).onfinish = () => s.remove(); const tail = () => { if (!s.isConnected || !stage) return; const b = s.getBoundingClientRect(); if (bits.length < 800) burst(b.x + q / 2, b.y + q / 2, 3, 60, { colors: ['#fff', '#ffe03a'], bit: { dot: true, r: 5, fall: 40, life: .7 } }); at(.03, tail); }; tail(); if (i % 4 === 0) sound('star', { side: x / W * 2 - 1 }); });
+      for (let i = 0; i < 12; i++) at(.2 + i * .28, () => { const q = between(40, 90), s = giant('star', q), x = between(0, W); s.style.left = x + 'px'; s.style.top = -q + 'px'; s.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `${-H * .8}px ${H * 1.1}px`, rotate: '-400deg' }], { duration: 1000, easing: 'ease-in', fill: 'both' }).onfinish = () => s.remove(); const tail = () => { if (!s.isConnected || !stage) return; const b = s.getBoundingClientRect(); if (bits.length < room() * .85) burst(b.x + q / 2, b.y + q / 2, 3, 60, { colors: ['#fff', '#ffe03a'], bit: { dot: true, r: 5, fall: 40, life: .7 } }); at(.03, tail); }; tail(); if (i % 4 === 0) sound('star', { side: x / W * 2 - 1 }); });
       at(1.9, () => { const d = z * .45, g = giant('dragon', d); cross(g, d, -d, W, H * .04, 2600, H * .1, 4); sound('dragon', { side: -.6 }); });
       at(3.2, () => { sound('finish'); word('WE HELD THE WALL!', 1.8); for (let i = 0; i < 8; i++) at(i * .14, () => firework(between(W * .1, W * .9), between(H * .08, H * .4))); });
     },
@@ -6955,10 +6980,11 @@ CM.voice = (input, save) => {
     const how = add('show-how', info.how); how.animate([{ translate: '0 80px', opacity: 0 }, { translate: '0 0', opacity: 1, offset: .12 }, { translate: '0 0', opacity: 1, offset: .9 }, { opacity: 0 }], { duration: 4600, fill: 'both' }).onfinish = () => how.remove();
     at(1.8, () => {
       const cv = document.createElement('canvas'), k = Math.min(1, 1100 / W), g = cv.getContext('2d'); cv.className = 'show-game'; cv.width = W * k; cv.height = H * k; stage.append(cv);
-      const bar = add('show-power', '<p><span></span><span></span></p><u><b></b></u>'), fill = bar.querySelector('u b'); fill.style.transition = 'none';
+      const bar = add('show-power', '<p><span></span><span></span></p><u><b></b></u><p class="boom"><span>Mega Blast</span><u><b></b></u></p>'), fill = bar.querySelector('u b'), boom = bar.querySelector('.boom b'); fill.style.transition = 'none';
+      meter = bar; power = level = 0; waiting = false; blastAt = -9999; const load = () => { boom.style.scale = `${Math.min(1, power / FULL)} 1`; };
       const tell = () => { const [a, b] = bar.querySelectorAll('span'); a.textContent = `${info.score}: ${got}`; b.textContent = got > top && top ? 'New record!' : top ? `Record: ${top}` : 'Go!'; }; tell();
       const kit = { W, H, mouse, img, at, sound, burst, firework, shake, ring, plus, boomAt: explode, say: (text, long = 1.1) => word(text, long, true), score: n => { got += n; tell(); }, miss: (x, y) => { burst(x, y, 10, 260, { colors: ['#fff'], bit: { dot: true } }); sound('throw'); } };
-      const run = GAMES[name](kit); game = { down: (x, y) => { if (!over) run.down(x, y); } };
+      const run = GAMES[name](kit); game = { down: (x, y) => { if (over) return; run.down(x, y); charged(1, x, y, load, () => { got += 5; tell(); plus('+5', x, y - 40); }); } }; if (early) charged(Math.min(FULL, early), W / 2, H / 2, load);
       let t = 0, last = performance.now();
       const draw = now => {
         if (!cv.isConnected) return; requestAnimationFrame(draw); const dt = Math.min(.05, (now - last) / 1000); last = now; if (over) return; t += dt; g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H); run.draw(g, dt, Math.min(LONG, t)); fill.style.scale = `${Math.max(0, 1 - t / LONG)} 1`;
@@ -6986,13 +7012,13 @@ CM.voice = (input, save) => {
     const cv = document.createElement('canvas'); stage.append(cv); paint(cv);
     slow = 1;
     if (name === 'go') { word('GO!', .95, true); sound('star'); firework(innerWidth / 2, innerHeight / 2, 1.4); at(.9, then); return; }
-    home.append(exit); stage.style.setProperty('--ink', INFO[name].ink); if (GAMES[name]) return playGame(name);
+    home.append(exit); stage.style.setProperty('--ink', INFO[name].ink); early = 0; meter = null; if (GAMES[name]) return playGame(name);
     at(.5, () => backdrop(INFO[name].scene, INFO[name].ink));
     if (!quiet) hushMusic = CM.boom.music(18.5, NAMES.indexOf(name));
     const hello = INFO[name].hello + '!', open = curtain(hello, INFO[name].title); tune(0); at(.35, () => shout(hello, true, opening(name))); at(2, () => open.up());
-    count = power = level = 0;
+    count = power = level = early = 0; waiting = false; blastAt = -9999;
     at(2.2, () => {
-      meter = add('show-power', '<p><span></span><span></span></p><u><b></b></u>'); gauge(); for (let i = 0; i < 9; i++) at(.8 + i * 1.3, target);
+      meter = add('show-power', '<p><span></span><span></span></p><u><b></b></u>'); count = early; charged(Math.min(FULL, early), mouse.x || innerWidth / 2, mouse.y || innerHeight / 2, gauge); for (let i = 0; i < 9; i++) at(.8 + i * 1.3, target);
       slow = 1.6;
       SHOWS[name](innerWidth, innerHeight);
       for (let i = 0; i < 5; i++) at(3.8 + i * .22, () => firework(between(.1, .9) * innerWidth, between(.1, .5) * innerHeight));
@@ -7052,7 +7078,7 @@ CM.voice = (input, save) => {
   };
   const LINES = [...NAMES.map(opening), 'ONE!', 'TWO!', 'THREE!', 'GO!', 'MISSION COMPLETED!'], LINE_OF = Object.fromEntries(NAMES.map(n => [opening(n), INFO[n].title]));
   for (const n of NAMES) for (const l of [...MIDDLE[n], INFO[n].line, INFO[n].last]) if (!LINES.includes(l)) { LINES.push(l); LINE_OF[l] = INFO[n].title; }
-  CM.surprise = { blasts: Object.keys(BLASTS), blast: (k, x, y) => { kinds = [k]; mega(x, y); }, game: addGame, games: () => Object.keys(GAMES), show, stop, charge, names: NAMES, trail: TRAIL, info: INFO, lines: LINES, lineOf: LINE_OF, get ended() { return ended; }, get count() { return count; }, get best() { return best; }, get on() { return !!stage; }, get bits() { return bits.length; } };
+  CM.surprise = { blasts: Object.keys(BLASTS), blast: (k, x, y) => { kinds = [k]; mega(x, y); }, game: addGame, games: () => Object.keys(GAMES), show, stop, charge, names: NAMES, trail: TRAIL, info: INFO, lines: LINES, lineOf: LINE_OF, get ended() { return ended; }, get count() { return count; }, get best() { return best; }, get on() { return !!stage; }, get bits() { return bits.length; }, get ease() { return ease; }, get power() { return power; } };
 }
 
 </script>
