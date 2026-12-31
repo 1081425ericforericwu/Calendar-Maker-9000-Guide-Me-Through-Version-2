@@ -6185,7 +6185,7 @@ CM.voice = (input, save) => {
   let person = 1, shouting = 0;
   function shout(text, must, big) {
     if (mute) return;
-    if (big && CM.studio?.ready('show', big)) { CM.studio.sound('show', big).then(s => { if (CM.surprise.on || /^(ONE|TWO|THREE)!$/.test(big)) CM.boom.voice(s.sound, s.from, s.loud * 1.7); }).catch(() => {}); return; }        // The maker's own voice
+    if (big && CM.studio?.ready('show', big)) { CM.studio.sound('show', big).then(s => { if (CM.surprise.on || /^(ONE|TWO|THREE)!$/.test(big)) CM.boom.voice(s.sound, s.from, s.loud * 1.4); }).catch(() => {}); return; }        // The maker's own voice
     const name = text.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^1$/, 'one').replace(/^2$/, 'two').replace(/^3$/, 'three'); if (name === 'one') person = 3 - person;
     if (mute || (performance.now() < shouting && !must) || !CM.boom.clip(name + person, 1.5, true)) return;
     shouting = performance.now() + 900;
@@ -8450,6 +8450,27 @@ CM.clean = (input, rate) => {
   }
   return out;
 };
+/* MAKES EVERY RECORDING EQUALLY LOUD (the maker whispers sometimes).   CM.level(samples, rate) -> new samples, all at the same loudness.
+   It measures only the moments with words in them, turns the whole recording up or down to the same level, helps the quiet words a bit more,
+   and holds back the very loud tops, so nothing crackles. Moments without words are not turned up as much, so there is less hiss. */
+CM.level = (input, rate) => {
+  const WANT = .17, TOP = .9, MOST = 60, B = Math.round(rate * .01), n = Math.ceil(input.length / B); let x = input;
+  // How loud every 10 milliseconds are. Deep rumble does not count: ears (and small speakers) hardly hear it.
+  const blocks = d => { const out = new Float32Array(n); let was = 0, high = 0; const a = Math.exp(-2 * Math.PI * 180 / rate); for (let b = 0; b < n; b++) { let s = 0; const end = Math.min(d.length, (b + 1) * B); for (let i = b * B; i < end; i++) { high = a * (high + d[i] - was); was = d[i]; s += high * high; } out[b] = Math.sqrt(s / B); } return out; };
+  const words = l => { const ref = [...l].sort((p, q) => p - q)[Math.floor(n * .95)] || 0; let s = 0, c = 0; for (const v of l) if (v > ref * .2) { s += v * v; c++; } return { level: Math.sqrt(s / (c || 1)), least: ref * .2 }; };
+  if (n < 5) return input;
+  for (let round = 0; round < 3; round++) {
+    const l = blocks(x), { level, least } = words(l); if (level < 1e-5) return x;
+    const all = Math.min(round ? 2 : MOST, WANT / level), g = new Float32Array(n); let near = level;
+    for (let b = 0; b < n; b++) { if (l[b] > least) near += (l[b] - near) * .04; g[b] = all * (l[b] > least ? Math.max(.6, Math.min(1.7, Math.sqrt(level / near))) : round ? 1 : .6); }
+    const soft = g.map((_, b) => { let s = 0, c = 0; for (let k = Math.max(0, b - 3); k <= Math.min(n - 1, b + 3); k++) { s += g[k]; c++; } return s / c; });
+    const hold = new Float32Array(n).fill(1); for (let b = 0; b < n; b++) { let p = 0; for (let i = b * B; i < Math.min(x.length, (b + 1) * B); i++) p = Math.max(p, Math.abs(x[i])); hold[b] = Math.min(1, TOP / (p * Math.max(soft[b], soft[b - 1] ?? 0, soft[b + 1] ?? 0) || 1)); }
+    const low = hold.map((h, b) => Math.min(h, hold[b - 1] ?? 1, hold[b + 1] ?? 1)), out = new Float32Array(x.length), at = b => soft[Math.max(0, Math.min(n - 1, b))] * low[Math.max(0, Math.min(n - 1, b))];
+    for (let i = 0; i < x.length; i++) { const q = i / B - .5, b = Math.floor(q), v = x[i] * (at(b) + (at(b + 1) - at(b)) * (q - b)); out[i] = Math.max(-.97, Math.min(.97, v)); }
+    x = out;
+  }
+  return x;
+};
 
 </script>
 <script>
@@ -8479,11 +8500,11 @@ CM.clean = (input, rate) => {
     const name = key(who, line); ear ||= new AudioContext(); let s = sounds.get(name);
     if (!s) {
       const { bytes } = voices.get(name), raw = await ear.decodeAudioData(bytes.slice(0));
-      let d = raw.getChannelData(0); try { d = CM.clean(d, raw.sampleRate); } catch {}                      // no echo (clean.js)
+      let d = raw.getChannelData(0); try { d = CM.level(CM.clean(d, raw.sampleRate), raw.sampleRate); } catch {}      // no echo, and a whisper is as loud as a shout (clean.js)
       const sound = ear.createBuffer(1, d.length, raw.sampleRate); sound.copyToChannel(d, 0);
       let top = 0; for (let i = 0; i < d.length; i += 8) top = Math.max(top, Math.abs(d[i]));
       let i = 0; while (i < d.length && Math.abs(d[i]) < top * .12) i++;
-      sounds.set(name, s = { sound, from: Math.max(0, i / sound.sampleRate - .08), loud: Math.min(4, .5 / (top || 1)) });       // every recording is about as loud
+      sounds.set(name, s = { sound, from: Math.max(0, i / sound.sampleRate - .08), loud: 1 });
     }
     return s;
   }
