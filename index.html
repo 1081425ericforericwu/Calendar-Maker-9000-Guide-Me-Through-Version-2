@@ -1789,12 +1789,206 @@ window.CM = {};
 /* WHAT A MICROPHONE WRITES (Dec 30): small letters, no commas, no dots. CM.spoken(words, names) -> clearer words, before the talk box decides if it is
    a question, a change or a new activity. names: the activities that are on the calendar. */
 CM.spoken = (words, names = []) => {
-  let s = ' ' + String(words || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim() + ' ';
+  let s = ' ' + String(words || '').replace(/[\u2018\u2019]/g, "'").replace(/(^|\n)\s*[*\u2022\u00b7+-]\s+/g, '$1').replace(/[ \t.;,]*\n\s*/g, '; ').replace(/\s+/g, ' ').trim() + ' ';
   const known = t => { const q = t.toLowerCase().replace(/\b(?:my|the|our|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim(); return !!q && names.some(n => n.toLowerCase() === q || ` ${n.toLowerCase()} `.includes(` ${q} `)); };
   const LEAD = "(?:^|[,.!?;]|\\b(?:and|but|so|then|okay|ok|actually|oh|no|wait|well|yeah|um|hey|now)\\b)";
+  // Whole ideas first, before the smaller rules take words out of them
+  { const D7 = '(?:sun|mon|tues|wednes|thurs|fri|satur)days?', DL = `${D7}(?:\\s*(?:,|and|,\\s*and)\\s*(?:on )?${D7})*`, T1 = '\\d{1,2}(?::\\d\\d)?(?:\\s*[ap]\\.?m\\b\\.?)?', e = (re, to) => { s = s.replace(new RegExp(re, 'gi'), to); };
+    e(`\\bput (the [a-z]+) in(?=\\s+(?:the oven\\s+)?at \\d)`, '\u2063put $1 i\u2060n');
+    e(`\\b([a-z]+) has the (kids|boys|girls|baby|dog|twins)(?=\\s+(?:on |at |from |all |this |next |every |tonight|tomorrow|${D7}|the \\d)|\\s*(?:$|[,.;]))`, '\u2063$1 h\u2060as the $2');
+    e('\\bboys and girls club\\b', '\u2063boys a\u2060nd girls club');
+    e(`\\b((?:kids|girls|boys)'? (?:movie|club|yoga|museum|gym|camp|choir|night|bath|party|menu|lunch|soccer|basketball|baseball))\\b`, '\u2063$1');
+    e(`\\bplan (?=(?:the |our |my )?(?:meals?|menus?|dinners?|trips?|vacation|part(?:y|ies)|lessons|outfits|budget)\\b)`, '\u2063pl\u2060an ');
+    e(`\\b(?:the )?(?:kids|boys|girls|children) (?:are|have) (?:off|no) school\\b`, '\u2063k\u2060ids o\u2060ff school');
+    e(`\\b(?:an? )?(call|meeting|lunch|dinner|coffee|appointment|lesson|class|visit|playdate|date) (with|at|for) ([^,.;]*?) (at ${T1}),? and (?:another |then )?one \\2 `, '$1 $2 $3 $4 and $1 $2 ');
+    e(`\\b(?:two|three|four) ([a-z]+(?: [a-z]+)?)(?=\\s*[,:]\\s*one (?:at|on|is)\\b)`, '$1');
+    e(`(\\bat ${T1}|\\bto ${T1}) while (?:the |my |our )?[a-z' ]+?(?=\\s*(?:$|[,.;]|and then\\b))`, '$1');
+    e(`\\s(?:got |was |is |has been )?(?:moved|switched|changed) from ${D7} to (${D7})`, ' on $1');
+    e(`\\b(so|and|then) (?:we |i |we'll |i'll |let's )?work on (?:it|that) (?=(?:on )?${D7}|at \\d)`, '$1 work on i\u2060t ');
+    e(`(?<!(?:^|[,.;])\\s*|get ready|ready|\\bhour|minutes|right|just) before bed(?:time)? (?=at \\d)`, ' ');
+    e(`\\b(?:every )?(?:weeknights|weekday (?:nights|evenings))((?: in [a-z]+| this month| this week)?)\\s*:\\s*`, 'every weekday$1, ');
+    e(`(^\\s*|[,:;.]\\s*)up (?=(?:at|by) \\d)`, '$1wake up ');
+    e(`\\b([a-z]+(?: [a-z]+)?) (on |every )(${DL}) at (${T1})\\s*,?\\s*but (?:on )?(${DL}) (?:it's|it is|it starts|it'll be|we go) at `, '$1 $2$3 at $4, $1 $2$5 at ');
+    e(`\\s*,?\\s*\\b(?:once|twice|two times|three times|four times|five times) (?:a|per|each|every) week\\s*,?\\s*(?:on )?(?=${D7})`, ' every '); }
+  s = s.replace(/\bno\s+([a-z]+(?: [a-z]+)?) on \w+days?\s*,?\s*but\s+(?:on\s+)?(\w+days?(?:\s*(?:to|through|and|,)\s*(?:and\s+)?\w+days?)*)\s*,?\s+(?:it's|it is|it'll be|we have it|it starts)\s+(?=(?:at|from) \d)/gi, '$1 $2 ');
+  s = s.replace(/\bno\s+([a-z]+(?:\s[a-z]+)?)\s+on\s+(\w+days?)\s*,?\s*but\s+(?:on\s+)?(?:(?:all\s+)?(?:the\s+)?other days|every other day|the rest of the (?:days|week))\s*,?\s*(?:the\s+)?(?:\1|it)\b/gi, '$1 every day except $2');       // "no homework on Friday but on other days homework is at 4"
+  s = s.replace(/(?:[^.:;\n]|:(?=\d))+/g, part => { const items = part.split(/\s*,\s*(?:and\s+)?/), ok = x => /^\s*(?:and\s+)?(?:1[0-2]|[1-9])\s+(?!(?:am|pm|a\.m|p\.m|to|until|till|o'?clock|minutes?|hours?|days?|weeks?|times|books?|pages?|chapters?|poems?|songs?|stories|laps?|cups?|miles?|loads?|sets?|problems?|worksheets?|lessons|eggs|friends|people|games|kids|things|of|more|and)\b)[a-z][a-z' ]*$/i.test(x);        // "9 math, 10 reading, 11 art"
+    return items.length > 1 && items.some(ok) && items.filter(x => !/^\s*(?:and\s+)?\d/.test(x)).length <= (ok(items.at(-1)) ? 1 : 0) && (items.filter(ok).length > 1 || items.some(x => /\d:\d\d|\d\s*(?:to|-|am|pm)/.test(x))) ? items.map(x => ok(x) ? x.replace(/^(\s*(?:and\s+)?)(\d)/i, '$1at $2') : x).join(', ') : part; });
+  s = s.replace(/\bwhat(?:'s| is| comes| goes| happens)\s+(?:(?:next|first|last|then)|(?:right )?after (?:that|\w+))\s+(?:is|will be)\s+/gi, ' ').replace(/\bwhat\s+(?:i|we|they|he|she)(?:'ll|'m|'re)?(?:\s+(?:will|want to|are|am|gonna|going to|do|doing|have|be))*\s+((?:from|between)\s+\d[\d:]*(?:\s*[ap]\.?m\.?)?\s+(?:to|and|until)\s+\d[\d:]*(?:\s*[ap]\.?m\.?)?)\s+is\s+/gi, ' $1 ');
+  s = s.replace(/\b(?:the way|how) (?:i|we)(?:'d)? (?:want|need|like|see) (?:it|this|that)(?: to be| to go)?\s+(?:is|:)\s+/gi, ' ');
+  // "Here's what tomorrow looks like", "let me give you the schedule", "I'll tell you what we're doing": only the day counts
+  const DAY = '(?:(?:on |for )?(?:(?:this |next )?(?:sun|mon|tues|wednes|thurs|fri|satur)day|today|tomorrow|tonight))';
+  const PLAN = "(?:(?:the |my |our |his |her |their |a |this )?(?:new |daily |whole |kids'? |family |\\w+'s? )*(?:schedule|plan|calendar|routine|day|morning|afternoon|evening|week))";
+  const day = all => ` ${(all.match(new RegExp(DAY, 'i')) || [''])[0].replace(/^(?:for|on) /i, '')} `;
+  for (const r of [
+    `(?:here'?s |here is |this is )?(?:what |how )?(?:${PLAN}|${DAY})(?: ${DAY})? (?:looks?|is going to look|will look|should look|goes|is gonna look) like(?: this)?`,
+    `(?:let me |i'll |i will |i'm going to |i'm gonna |i want to )?(?:tell|give|show|read) (?:you|claude) (?:${PLAN}|what (?:we|i|the kids|they)(?:'re|'m| are| am)? (?:doing|gonna do|going to do|have|want|need|planned))(?: ${DAY})?`,
+    `(?:it'?s |it is |this is |${DAY}(?: is|'s) )(?:going to be |gonna be )?(?:a )?(?:very |really |super |pretty )?(?:busy|long|big|fun|full|short|easy|lazy|normal|regular|special|simple|quiet|slow|crazy|chill)(?: (?:day|morning|afternoon|evening|week|one))?(?=\\s*(?:[,.]|$|\\w))`,
+    `(?:the |my |our )?(?:kids'?|\\w+'s?|family) (?:schedule|plan|calendar|routine)(?: ${DAY})?(?: is| will be|:)`,
+  ]) s = s.replace(new RegExp(`^\\s*(?:(?:okay|ok|so|well|and|alright|um|hey|claude)[ ,]+)*${r}(?=[\\s,:.])[,:.]?`, 'i'), day);
+  // Polite endings and "you know"
+  s = s.replace(/[\s,]+(?:(?:if|is|does|would|do|how does|what do) (?:that|this|you)(?:'s| is)? ?(?:okay|ok|alright|all right|fine|work|good|possible|sound|sounds good|think|make sense|be okay)(?: with you)?|got it|sounds good|you got (?:it|that)|okay|ok|right|i think|i guess|thank you|thanks|please)[\s?.!]*$/i, ' ');
+  // Changing your mind while talking: "at 7, no wait, 8" and "breakfast at 7 no wait breakfast at 8"
+  const CLK = "\\d{1,2}(?::\\d\\d)?(?:\\s*(?:[ap]\\.?m\\b\\.?|o'?clock))?", OOPS = "[\\s,.]+(?:no|oh|oops|sorry|wait|actually|i mean|i meant|or rather|make (?:that|it)|scratch that|let's say|let's make it)(?:[\\s,]+(?:no|wait|sorry|actually|i mean|i meant|make (?:that|it)|let's say))*[\\s,]+";
+  s = s.replace(new RegExp(`\\b([a-z]+(?: [a-z]+)?) at ${CLK}${OOPS}(?=\\1 at \\d)`, 'gi'), '').replace(new RegExp(`\\b(at|from|to|until) ${CLK}${OOPS}(?:at |from |to |until )?(?=\\d)`, 'gi'), '$1 ');
+  // "at 1030", "a couple of hours", "7: breakfast"
+  s = s.replace(/\b(at|from|to|until|till|by|around)\s+(1[0-2]|[1-9])([0-5]\d)\b(?!\s*(?:minutes?|hours?|[a-z]+ (?:street|avenue)))/gi, '$1 $2:$3').replace(/\ba couple(?: of)? (hours|minutes)\b/gi, '2 $1').replace(/(^|[,;\n]\s*|(?<!\b(?:january|february|march|april|may|june|july|august|september|october|november|december))\s)(1[0-2]|[1-9]):\s+(?=[a-z])/gi, '$1at $2 ').replace(/([a-z])\s*,\s*(1[0-2]|[1-9])\s*(?=[.;]|$)/gi, '$1 at $2 ').replace(/\s*[.;]\s*(?:it's|it is|it starts|it will be|it'll be|that's|they're|they are)\s+(?=(?:at|on|from|every|this|next)\s)/gi, ' ');
+  s = s.replace(/\b(?:let|have|tell|ask|get|remind|help)\s+(?:the kids|the boys|the girls|the children|them|him|her|everyone|everybody|my (?:kids|son|daughter))\s+(?:to\s+)?(?!(?:from|at|on|by|with|for|up|off|dressed|ready|out|about)\b)(?=[a-z])/gi, ' ').replace(/\b(?:is|are|be|am)\s+(?:allowed|supposed|able|ready|scheduled|planning|hoping|expected)\s+to\s+/gi, 'will ').replace(/\b(i|we|they|he|she) (?:was|were) (?:going to|gonna|supposed to)\s+/gi, '$1 will ');
+  // "We start our day at 6:30 with a shower" is in the morning; "put pajamas on"
+  s = s.replace(/\b(?:start|begin|kick off)s?\s+(?:our|the|my|their)\s+day(?: off)?\s+at\s+(\d[\d:]*)(?!\s*[ap]\.?m)/gi, 'at $1 am').replace(/\bput\s+((?:(?:my|the|their|our|his|her)\s+)?(?:pajamas|pjs|shoes|clothes|coats?|jackets?|sunscreen|makeup|uniforms?|costumes?))\s+on\b/gi, 'put on $1');
+  // "Would cello at 4 work?", "here goes"
+  s = s.replace(/^\s*(?:(?:tell me |see |check |let me know )?(?:if|whether)|would|does|will|can)\s+(.+?)\s+(?:works?|fits?|is okay|be okay|is possible)[\s?.!]*$/i, ' $1 ').replace(/^\s*(?:(?:okay|ok|so|well|alright)[\s,]+)*(?:here (?:goes|we go|it is|you go)|ready|let's go(?=[,.:])|listen(?=[,.:])|listen up|good (?:morning|afternoon|evening))[\s,.:]+(?:claude[\s,.:]+)?(?=\S)/i, ' ');
+  // "I want my kids to do karate", "no video games until 4", "for bedtime we do bath at 7"
+  s = s.replace(/\b(?:i|we)(?:'d| would|'ll| will)? (?:want|need|like|love|expect)(?: for)? (?:(?:my|the|our|all) )*(?:kids|boys|girls|children|son|daughter|family(?= to\b)|them|him|her|everyone|everybody)(?: to)?\s+(?=[a-z])/gi, ' ')
+    .replace(/(^|[,;.]|\band\b)\s*no\s+(?:(?!\b(?:and|then)\b)[a-z' ])+?\s+(?:until|till|before|after)\s+\d[\d:]*(?:\s*[ap]\.?m\b\.?)?/gi, '$1 ')
+    .replace(/(^|[,;.])\s*for (?:the )?(?:bed ?time|morning|the morning|evening|night|afternoon|school|today|weekend)\s+(?:we|i|they|the kids)(?:'ll| will)?\s+(?:do|have|eat|need|want)\s+/gi, '$1 ');
+  // "For homework we'll do 8 to 9"
+  s = s.replace(/\bfor\s+((?:(?:the|my|our)\s+)?[a-z]+(?:\s+[a-z]+)?)\s+(?:we|i|let's)(?:'ll|'d| will| can)?\s+(?:do|have|say|go|start|want|need|use)\s+(?=(?:from\s+|at\s+)?\d)/gi, '$1 ');
+  // "For the afternoon", "after dinner we'll play cards", "school starts at 9 with math", "spring break Monday"
+  s = s.replace(/\bfor the (morning|afternoon|evening)\b/gi, 'in the $1').replace(/\bafter (?:dinner|supper),?\s+(?=(?:we|i|they|he|she|the kids)\b)/gi, 'in the evening ')
+      .replace(/\b(?:school|class|lessons|the day|our day)\s+(?:starts?|begins?)\s+(at\s+\d[\d:]*(?:\s*[ap]\.?m\b\.?)?)\s+with\s+/gi, '$1 ').replace(/\b(?:on |during |for )?(?:spring|summer|winter|fall|christmas|thanksgiving|easter) (?:break|vacation|holidays?),?\s+(?=(?:on )?(?:sun|mon|tues|wednes|thurs|fri|satur)day)/gi, ' ');
+  s = s.replace(/(\d\s*(?:[ap]\.?m\.?)?\s*(?:-|to|until|till?)\s*)noon\b/gi, '$112 pm').replace(/(\d\s*(?:[ap]\.?m\.?)?\s*(?:-|to|until|till?)\s*)midnight\b/gi, '$112 am');
+  s = s.replace(/\bafter school,?\s+(?=(?:there's|there is|we|we're|we'll|i|i'll|i'm|he|she|they|it's|let's|is|will be)\b)/gi, 'in the afternoon ');
+  s = s.replace(/\b(?:an?\s+)?(?:daily\s+|weekly\s+)?reminders?\s+((?:(?:every|each|on|for)\s+(?:the\s+)?\w+\s+(?:\w+day\s+)?)?)(?:to|for|about)\s+(?=[a-z])/gi, '$1');
+  s = s.replace(/(^\s*|[.;\n]\s*)(?:(?:my|our|the|this|next|here's|here is)\s+)*(?:[a-z]+\s+)?(?:plan|schedule|routine|menu|agenda|calendar|list)(?:\s+for\s+((?:the|this|next)\s+(?:day|week|month)))?\s*[:.]\s*(?=\S)/gi, (_, a, w) => a + (w && !/^the/i.test(w) ? w + ': ' : ''));
+  s = s.replace(/\b(today|tomorrow|it)(?:'s| is| will be)\s+an?\s+[a-z]+\s+day\b(?=\s*(?:,|so\b|and\b))/gi, (_, a) => a.toLowerCase() === 'it' ? ' ' : a);
+  s = s.replace(/\bfor (?:breakfast|lunch|dinner|supper|brunch)\s+((?:tonight|today|tomorrow|on \w+day)?),?\s*(?:let's|let us|we'll|we will|we're|we are|we|i'll|i'm|i)\s+(?=[^.;,]*(?:\bat|\bfrom|\baround)\s+\d)/gi, '$1 ');
+  s = s.replace(/\b(today|tomorrow|tonight|\w+day)(?:'s| is| will be| looks)\s+(?:(?:so|very|really|super|pretty|going to be)\s+)*[a-z]+\s*:/gi, '$1:');
+  s = s.replace(/\b(?:one|two|three|four|five|six)\s+(mornings?|afternoons?|evenings?|nights?|days|times)(?:\s+(?:a|per|each|this|every)\s+week)?(?=\s*[,:]?\s*(?:on\s+)?(?:sun|mon|tues?|wed|thu|fri|sat))/gi, (_, p) => /day|time/i.test(p) ? ' ' : /morning/i.test(p) ? ' in the morning ' : /after/i.test(p) ? ' in the afternoon ' : ' in the evening ');
+  s = s.replace(/(^\s*|[.;\n]\s*)(?:(?:my|our|the|this)\s+)?(?:(?:home ?school|school|summer|winter|spring|fall|family|kids?|daily|weekly|monthly|morning|evening|new|meal|chore)\s+){0,3}(?:plan|schedule|routine|menu|agenda)\s*[:,]\s*/gi, '$1');
+  s = s.replace(/\b(?:all\s+)?(?:five|5)\s+(?:weekdays|school days)\b/gi, 'weekdays').replace(/\b(?:all\s+)?(?:seven|7)\s+days(?:\s+(?:a|of the|per)\s+week)?\b/gi, 'every day');
+  // "No practice on Monday, but there's practice on Tuesday": nothing on Monday
+  s = s.replace(/(^\s*|[.;,\n]\s*|\b(?:and|but)\s+)(?:(?:there's|there is|there'll be|we have|i have)\s+)?no\s+(?!school|class|work|camp|daycare)[a-z]+(?:\s[a-z]+)?\s+(?:on|this|next)\s+(?:the\s+)?(?:\w+days?|weekends?)\s*(?:,|\bbut\b|(?=$|[.;\n]))/gi, '$1');
+  s = s.replace(/\s+(?:got|has been|was|is being|is getting|has|been)\s+(?:moved|changed|rescheduled|pushed(?: back)?|switched|set|booked)\s+(?:to|for)\s+/gi, ' on ').replace(/\bon (\d{1,2})(?=\s*(?:$|[.,;\n]|and\b))/gi, 'at $1').replace(/\b(write|talk|read|learn|think|sing) about (it|this|that)\b/gi, '$1 about i\u2060t').replace(/\bon\s+(?=(?:at|on|from)\b|\d{1,2}(?::\d\d|\s*[ap]m))/gi, ' ');
   // "No school today so at 9 we go to the library"
   s = s.replace(/^\s*(?:(?:okay|ok|so|well|and|but)\s+)*(?:(?:there's|there is|we have|i have|because|since)\s+)?no\s+(?:school|work|class|classes|camp|daycare)\s*(today|tomorrow)?\s*(?:so|,)\s*/i, (all, d) => ` ${d ? d + ' ' : ''}`);
-  s = s.replace(/^\s*(?:(?:okay|ok|so|um+|uh+|well|actually|hey|oh|yeah|yes|alright|all right|wait|claude|no(?! more\b))\b[\s,]*)+(?=\S)/i, ' ');
+  // The days first: "on the first", "Tuesday's soccer game is at 6", "let's plan January", "schedule for next week: ..."
+  { const MON = '(?:january|february|march|april|may|june|july|august|september|october|november|december)', DD = '(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)', N0 = '\\d{1,2}(?::\\d\\d)?', N1 = `(?:${N0}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)`;
+    const g = (re, to) => { s = s.replace(new RegExp(re, 'gi'), to); };
+    g("\\b(on|due|until|through|by|from)\\s+the\\s+(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)(?!\\s*(?:,|,?\\s*and)\\s*(?:the\\s+)?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|last)\\b)(?=\\s*(?:$|[,.;]|(?:and|at|from|through|to|until|of (?:the month|every|each|" + MON + "))\\b))", (_, a, o) => `${a} the ${['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'].indexOf(o.toLowerCase()) + 1}${{ first: 'st', second: 'nd', third: 'rd' }[o.toLowerCase()] || 'th'}`);
+    g(`\\b(?:on\\s+|this\\s+)?(${DD}|today|tomorrow|tonight)'s\\s+(?!(?:at|from|a|an|the|going|gonna|fine|good|also|just|when)\\b)`, (_, d) => /day$/i.test(d) && !/^today/i.test(d) ? `on ${d} ` : `${d} `);
+    const WHEN = `((?:next|this) (?:week|month|weekend)|(?:the )?(?:whole )?(?:week|month) of ${MON}(?: \\d{1,2}(?:st|nd|rd|th)?)?|the (?:whole |entire )?month|${MON}|(?:today|tomorrow|${DD}))`;
+    const say = w => /^the (?:whole |entire )?month$/i.test(w) ? 'this month' : new RegExp(`^${MON}$`, 'i').test(w) ? 'in ' + w : new RegExp(`^${DD}$`, 'i').test(w) ? 'on ' + w : w;
+    g(`(^\\s*|[.;\\n]\\s*)(?:(?:okay|ok|so|now|alright|please|hey|hi)[\\s,]+)*(?:(?:let's|let us|we'll|we need to|i need to|i want to|i'd like to|can you|can we|could you|help me|time to|we're going to|i'm going to)\\s+)*(?:plan|map|fill|lay|set|make|create|do|start)(?:\\s+(?:out|in|up|with|on))*\\s+(?:(?:a|the|my|our)\\s+(?:calendar|schedule|plan)\\s+)?(?:for\\s+)?${WHEN}(?:\\s+(?:up|out|in))?(?:\\s+(?:with|like this|where))?\\s*(?:[:.,]|(?<=with|where|this)(?=\\s)|$)`, (_, a, w) => `${a}${say(w)}: `);
+    g(`(^\\s*|[.;\\n]\\s*)(?:(?:here's|here is|this is|my|our|the|a)\\s+)*(?:[a-z]+\\s+)?(?:plan|schedule|routine|menu|agenda|calendar)\\s+for\\s+${WHEN}\\s*(?:is\\s*)?[:.,]`, (_, a, w) => `${a}${say(w)}: `);
+    g("\\b(?:set|fill|map|plan|lay)\\s+(?:up\\s+|out\\s+|in\\s+)?the\\s+(?:week|day)(?:\\s+(?:up|out|in))?(?:\\s+(?:with|like this))?(?=\\s|:)", ' ');
+    // "The day starts at 7 with breakfast and ends at 8:30 with bedtime"
+    g(`\\b(?:(?:the|my|our|his|her|their)\\s+(?:[a-z]+\\s+)?(?:day|morning|afternoon|evening|night)\\s+|and\\s+(?:then\\s+)?(?:it\\s+)?)(?:starts?|begins?|kicks? off|ends?|finish(?:es)?|wraps? up)\\s+((?:at\\s+)?${N1}(?:\\s*[ap]\\.?m\\.?)?)\\s+with\\s+`, ', $1 ');
+    // "At 9, 11 and 2", "8 in the morning and 8 at night", "bedtime is 8 on school nights"
+    g(`\\bat\\s+(${N1})((?:\\s*,\\s*${N1})*)\\s*,?\\s+and\\s+(${N1})(?=\\s*(?:$|[,.;]|(?:on|every|each|in the|at night|this|next|[ap]\\.?m|daily|o'clock)\\b))`, (_, a, m, b) => `at ${a}${m.replace(/,\s*/g, ' and at ')} and at ${b}`);
+    g(`\\b((?:in the (?:morning|afternoon|evening)|at night|[ap]\\.?m\\.?)\\s*(?:,|and|,\\s*and))\\s+(${N0})(?=\\s*(?:in the|at night|[ap]\\.?m)\\b)`, '$1 at $2');
+    g(`\\b(is|are)\\s+(${N0})(?=\\s*(?:$|[,.;]|(?:on|every|each|in the|at night|this|next|[ap]\\.?m)\\b))`, '$1 at $2'); g(`\\b(nights?|days?|weekdays?|${DD}s?)\\s+and\\s+(${N0})\\s+(?=(?:on|every)\\s)`, '$1 and at $2 ');
+    g('\\bschool nights?\\b', 'weekdays in the evening'); g(`\\s*,?\\s*but\\s+not\\s+(?:next|this)\\s+(?:week|month)\\b`, ' ');
+    g(`\\b(?:this|this coming)\\s+saturday\\s+and\\s+sunday\\b`, 'this weekend'); g(`\\bnext\\s+saturday\\s+and\\s+sunday\\b`, 'next weekend');
+    g(`\\bexcept\\s+(?:for\\s+|on\\s+)?(${DD})s?\\s*,?\\s*(?:because|when|since|which|as|that's when)\\s+(?:(?:it's|is|we have|there's|we've got|we)\\s+)?`, 'except $1. On $1 ');
+    g(`\\b(?:until|through|till|to)\\s+the\\s+end\\s+of\\s+(?:the\\s+)?(month|week|${MON})\\b`, (_, w) => /^(?:month|week)$/i.test(w) ? 'this ' + w : 'in ' + w);
+    g(`\\b(?:starts?|begins?)\\s+((?!on\\b|at\\b|with\\b|every\\b)[a-z]+(?:\\s[a-z]+)?)\\s+on\\s+((?:the\\s+)?(?:${MON}\\s+)?\\d{1,2}(?:st|nd|rd|th)?)\\s*,?\\s+and\\s+(?:it's|it is|it|goes|she goes|he goes|they go)\\s+(?:goes\\s+|meets\\s+|is\\s+)?(?=every|each|on)`, '$1 starting $2 ');
+    const SH = '(?:sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat)', FULL = w => ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].find(d => d.startsWith(w.toLowerCase().slice(0, 3)));
+    g(`(?<![-\u2013]\\s*)\\b(${SH})\\.?\\s+(?=(?:at\\s+|from\\s+)?\\d{1,2}(?::\\d\\d)?\\s*(?:[ap]\\.?m\\b|to\\b|-|$|[,.;]))`, (_, a) => FULL(a) + ' ');
+    g(`\\b(${SH})\\.?\\s*(?:-|\u2013|to|thru|through)\\s*(${SH})\\b\\.?`, (_, a, b) => `${FULL(a)} to ${FULL(b)}`);
+    g('\\bm\\s*/\\s*w\\s*/\\s*f\\b', 'monday, wednesday and friday'); g('\\bm\\s*/\\s*w\\b', 'monday and wednesday'); g('\\bt(?:u|ue|ues)?\\s*/\\s*th(?:u|ur|urs)?\\b', 'tuesday and thursday');
+    g(`(^\\s*|[.;,\\n]\\s*)(?:and\\s+)?nothing\\s+(?:on\\s+)?${DD}\\s*(?=$|[.;,\\n])`, '$1'); g(`(^\\s*|[.;,\\n]\\s*)(?:and\\s+)?(?:please\\s+)?(?:don't|do not) (?:let me |let us )?forget\\s*(?=$|[.;,\\n])`, '$1');
+    g(`\\b(two|three|four|five|six|\\d+)\\s+(weeks|days)\\s+of\\s+([a-z]+(?:\\s[a-z]+)?)\\s+(?=(?:from|starting|beginning|on)\\b)`, '$3 for $1 $2 '); g(`\\bfor (\\w+ (?:weeks|days)) from\\b`, 'for $1 starting');
+    g('\\bm\\s*(?:-|\u2013|thru|through|to)\\s*f\\b', 'monday to friday'); g('\\bm\\s*(?:-|\u2013|thru|through|to)\\s*th\\b', 'monday to thursday');
+    g('(^\\s*|[.;,\\n]\\s*)(\\d{1,2}(?::\\d\\d)?\\s*[ap]\\.?m\\.?\\s*(?:to|-|\u2013|until|till)\\s*\\d{1,2}(?::\\d\\d)?\\s*(?:[ap]\\.?m\\b\\.?)?)(?=\\s+[a-z])', '$1from $2');       // "1 pm to 3 pm swim party"
+    g('(^\\s*|[.;,\\n]\\s*)(january|february|march|april|may|june|july|august|september|october|november|december)\\s*:', '$1in $2, ');                                              // "January: chess every Monday"
+    g('(^\\s*|[.;\\n]\\s*)(?:please\\s+)?(?:(?:add|put in|include|schedule)\\s+)?(?:all\\s+)?(?:the|these)\\s+(?:following|things|events|activities)(?:\\s+(?:events|things|activities))?\\s*:?\\s+(?=\\S)', '$1');
+    g('\\b(?:one|two|three|four|five|six|a few|some|several|a couple(?: of)?|\\d)\\s+(?:things|activities|events|stops|plans)(\\s+(?:today|tomorrow|on \\w+day|this \\w+|next \\w+))?\\s*(?::|,|-)\\s*(?=\\S)', '$1, ');           // "three things today: yoga at 8"
+    s = s.replace(/(^\s*|[.;\n]\s*)([^.:;,\n\d]{0,60}?)\b(plan|schedule|calendar|routine|agenda|itinerary|to-do list|list|plans|week|month|day)((?:\s+(?:for|of|in|on)?\s*(?:me|us|the kids|today|tomorrow|this week|next week|this month|next month|\w+day|january|february|march|april|may|june|july|august|september|october|november|december))*)\s*:\s+(?=\S)/gi, (all, lead, pre, what, post) => {
+      const w = (pre + ' ' + what + post).toLowerCase().replace(/\s+/g, ' ').trim(); if (/^(?:week|month|day)$/i.test(what) && !/^(?:(?:here's|here is|for|this is) )?(?:my|our|the) (?:week|month|day)$|\b(?:make|create|build|plan|schedule|set up|map out)\b/.test(w)) return all;
+      const keep = [...w.matchAll(/\b(?:this|next) (?:week|month)\b|\btoday\b|\btomorrow\b|\b(?:week|week)days?\b|\bweekends\b|\bevery \w+\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\b|\b(?:first|second|third|fourth|last) week\b/g)].map(m => m[0]);
+      if (/^\s*(?:meal|school|class|workout|chore)/i.test(pre) && !/make|create|build/i.test(pre)) return all;
+      return lead + keep.map(k => /^(?:january|february|march|april|may|june|july|august|september|october|november|december)$/.test(k) ? 'in ' + k : /^(?:first|second|third|fourth|last) week/.test(k) ? 'the ' + k : k).join(' ') + (!keep.length ? '' : /week|day/.test(keep.at(-1)) ? ': ' : ', '); });
+    g("(?:,\\s*)?\\b(?:and\\s+)?(?:that's|that is|that will be|that'll be|which is|which will be)\\s+(?=(?:at|from|around|on|every)\\s)", ' ');                                               // "first is breakfast, that's at 7:30"
+    s = s.replace(/^(?=[^.;\n]*\bone\s+(?:at|from)\s+\d[^.;\n]*\b(?:one|other|another)\s+(?:at|from)\s+\d)[^.;\n]*/gim, x => x.replace(/,?\s*\b(?:the\s+)?(?:one|other|another)(?:\s+one)?\s+(?=(?:at|from)\s+\d)/gi, ' '));     // "piano, one at 4 and one at 4:30"
+    g(`(^\\s*|[.;\\n]\\s*)(?:on\\s+)?(?:next\\s+|this\\s+)?${DD}s?\\s+(?:is|are)\\s+(?:an?\\s+|our\\s+|my\\s+)?(?:day off|days off|off|free|rest day|free day|holiday)\\s*,?\\s*(?:but|and|so)\\s+`, '$1');
+    g('(^\\s*|[.;\\n]\\s*)(?:[a-z]+ )?(?:question|reminder|note|request|fyi|heads up|news|update)\\s*:\\s*', '$1');
+    g('\\b(at\\s+\\d{1,2}(?::\\d\\d)?(?:\\s*[ap]\\.?m)?\\s*,?\\s+)we (?:go|head out|leave|are off|take off)(?=\\s*(?:$|[.;,!\\n]))', '$1leave');
+    g('\\s+(?:right |straight )?after (?:school|work|class)\\s+(?=(?:at|from) \\d)', ' ');
+    g('\\s+all day(?: long)?(?=\\s+(?:on\\s+|this\\s+|next\\s+)?(?:\\w+day|the \\d|\\w+ \\d)|\\s*(?:$|[.;,\\n]))', ' ');
+    g(`([a-z][a-z' ]*?)\\s+((?:is\\s+)?from\\s+\\S+(?:\\s*[ap]m)?)\\s+to\\s+(\\S+(?:\\s*[ap]m)?)\\s+([^.;\\n]*?)\\s*,?\\s*(?:but|except)\\s+(?:on\\s+)?(${DD})s?\\s*,?\\s+(?:when\\s+)?(?:it|we|they|school|class|he|she)\\s+(?:ends?|finish(?:es)?|stops?|gets? out|gets? done|(?:is|are) (?:done|over))\\s+(?:early\\s+)?(?:at|by)\\s+(\\d\\S*(?:\\s*[ap]m)?)`, '$1 $2 to $3 $4 except $5. $1 $2 to $6 on $5');
+    g("\\bstart(?:s|ing)?\\s+([a-z ]+?)\\s+(?:on\\s+)?(the \\d{1,2}(?:st|nd|rd|th)|(?:january|february|march|april|may|june|july|august|september|october|november|december) \\d{1,2}(?:st|nd|rd|th)?)(\\s+(?:at|from)\\s+[^,.;]*?)?\\s*,?\\s+(?:and|then)\\s+(?:do|does|have|has|go|goes|run|runs|meet|meets|attend|repeat|continue|keep)\\s*(?:it|them|that|this|going)?\\s+(every\\s+[^.;]*?)(?=$|[.;,\\n])", '$1$3 $4 starting $2');
+    g(`(^\\s*|[.;\\n]\\s*)((?:next|this) week) is (?:an? |our |the )?[a-z' ]+?\\s*,?\\s*\\b(?:so|and)\\s+`, '$1$2, ');
+    g('\\b(have|has|got|there are)\\s+(?:two|three|four|five|2|3|4|5)\\s+([a-z ]+?)s\\s*(?=[,:])', '$1 $2');
+    g(`\\b(${DD})'s\\s+(?=(?:a|an|the|our|my)\\s)`, 'on $1 ');
+    g('\\b(school|work|class|daycare|preschool)\\s+all\\s+week(?:\\s+long)?\\b', '$1 every weekday');
+    g("(^\\s*|[.;,\\n]\\s*)[a-z' ]+?\\s+(?:is|are)\\s+(?:finally\\s+)?over(?:\\s+now)?\\s*,?\\s*(?:so\\s+|and\\s+)?(?:now\\s+)?(?=[a-z])", '$1');
+    g("\\b[a-z.]+(?:\\s[a-z]+)?'s\\s+(?:class|team|school|group|grade|troop)\\s+(?:has|is having|is doing|does)\\s+", ' ');
+    g('\\b(?:takes|attends|goes to)\\s+(?=(?:[a-z]+\\s)?(?:gymnastics|ballet|dance|karate|piano|guitar|violin|swimming|art|music|tennis|drama|chess|soccer|yoga|class|classes|lessons?)\\b)', ' ');
+    const MM = '(?:january|february|march|april|may|june|july|august|september|october|november|december)', STATE = '(?:(?:very |really |super |pretty |so |all |both |finally |back )*(?:busy|packed|full|crazy|hectic|quiet|easy|light|slow|fun|home|off|free|closed|open|out of school|on vacation|on break|sick|tired|bored|excited|easygoing))';
+    g(`(^\\s*|[.;\\n]\\s*|\\b(?:and|but|because|since)\\s+)(?:(${DD}|today|tomorrow|this week|next week|this month|next month|${MM})\\s*,?\\s+)?(?:(?:the |my |our |all |both )*(?:kids|boys|girls|children|twins|family|week|month|day|schedule|calendar|son|daughter|husband|wife|mom|dad)|it|everyone|everybody|we|they|i|${MM}|${DD})\\s*(?:is|are|'s|'re|'m|am|will be|looks|look)\\s+${STATE}\\s*(?:[,:]\\s*(?:so\\s+|but\\s+|and\\s+)?|so\\s+|but\\s+|and\\s+|with\\s+)(?:let's\\s+)?(?=[a-z])`, (all, lead, d, i, str) => { const at = str.slice(i + all.length), m = new RegExp(`(?:${DD}|today|tomorrow|(?:this|next) (?:week|month)|${MM})`, 'i').exec(all); return (/^\s*(?:and|but|because|since)/i.test(lead) ? ', ' : lead) + (m && !(/\b(?:off|free|home)\b/i.test(all) && new RegExp(`^(?:on )?${DD}`, 'i').test(at)) ? (new RegExp(`^${MM}$`, 'i').test(m[0]) ? 'in ' : '') + m[0] + ', ' : ''); });     // "January is busy: recital on the 9th", "Thursday the kids are home so"
+    g(`(^\\s*|[.;\\n]\\s*)(?:we're |we are |i'm |i am )?doing dry (${MM})\\s*,?\\s*(?:but|and|so)\\s+`, '$1');
+    g(`\\b(?:make|call)\\s+(${DD}|today|tomorrow)\\s+(?:an?\\s+|our\\s+)?[a-z]+ day\\s*[,:]\\s*`, 'on $1, ');
+    g('\\b(\\d+|half an|an|one|two) (minutes?|hours?) (?:a|per|each|every) day\\b', 'for $1 $2 every day');
+    g('\\ba (week|month|day) of (?=[a-z])', ' ');
+    g(`\\b(?:our|the|my) (school|work) week (?:is|goes|runs)\\s+`, '$1 '); g(`\\b(?:school|class|lunch|dinner|weekly|dinner|breakfast)(?: (?:lunch|dinner|breakfast))? menu\\s*:\\s*`, ' ');
+    g(`\\s+(?:will be|is going to be|is gonna be|will come|is|are) here\\s+(?=(?:at|from|between|on|around|by|${DD}|tomorrow|today)\\b)`, ' ');
+    g(`\\s+(?:got |was |is |has been |has |been )?(?:moved|changed|rescheduled|switched|pushed)\\s+(?:to|for)\\s+(?=(?:on\\s+)?(?:next\\s+)?(?:${DD}|the \\d|\\d|today|tomorrow|${MM}))`, ' on ');
+    g(`\\s+after (?:breakfast|lunch|dinner|supper)\\s*,\\s*(?=at \\d)`, ' ');
+    g("\\b([a-z]+)(?: is| are)? (?:turns?|turning) \\d{1,2}\\b(?!:)", "$1's birthday"); g("\\b(?:and|then)\\s+(?:we're|we are|we get|we come|i'm|we'll be|they're|we return)\\s*(?:back|home)?(?: home)?\\s+(?=(?:on\\s+)?(?:"+DD+"|the \\d|tomorrow)\\b)", ', back home ');
+    g(`\\b(${DD}) (morning|afternoon|evening|night)s\\b`, '$1s in the $2'); g(`\\bin the night\\b`, 'in the evening');
+    g("(^\\s*|[.;,\\n]\\s*|\\b(?:and|but)\\s+)(?:if|unless|in case|as long as|when)\\s+(?:it|the weather|weather)(?:'s| is| doesn't| does not| isn't| starts?)?\\s+(?:not\\s+)?[a-z]+(?:\\s+(?:out|outside|enough|permits))?\\s*(?:,|(?=(?:we|i|let's|then|on)\\b))\\s*(?:then\\s+)?", '$1');       // "if it doesn't rain we'll go to the park at 2"
+    g('(\\bat \\d{1,2}(?::\\d\\d)?(?:\\s*[ap]\\.?m)?)\\b([^.;\\n]*?)\\s+at the same time\\b', '$1$2 $1');
+    g(`(^\\s*|[.;\\n]\\s*)(?:and\\s+|but\\s+)?(?:we're|we are|i'm|i am|they're|he's|she's)\\s+${STATE}\\s+(?:on\\s+)?(?:next\\s+|this\\s+)?(?:${DD}s?|today|tomorrow)\\s*(?=[.;,\\n]|$)`, '$1');
+    g('\\bat (\\d{1,2}(?::\\d\\d)?)\\s*,\\s*(\\d{1,2}(?::\\d\\d)?)\\s*,?\\s+and (\\d{1,2}(?::\\d\\d)?)\\s+(?!(?:am|pm|a\\.m|p\\.m|minutes?|hours?|on|every)\\b)([a-z][a-z\' ]*?)(?=\\s*(?:$|[.;,\\n]))', '$4 at $1 and at $2 and at $3');
+    g('\\b(?:every|each) month (?=on the \\d)', ' '); g('\\b(long|short|morning|evening|trail|easy|slow) runs\\b', '$1 run');
+    g('\\b(?:the )?(first|second|third|fourth|last) and (?:the )?(first|second|third|fourth|last) weekends?\\b', 'the $1 weekend and the $2 weekend');
+    g('(\\bbed(?:time)? at \\d[^.;]*?) (?:before that|before bed) (at \\d{1,2}(?::\\d\\d)?)(?!\\s*[ap]\\.?m)\\b', '$1 $2 pm');
+    g('(\\b(?:so|and|then)\\s+|,\\s*)(?:we |i |let\'s |we\'ll |i\'ll )?(?:should |can |will |must |have to |need to )?(?:go|head out|get going)\\s+(?=at \\d)', '$1leave '); g('\\s+(?:before|after) (?:that|this|it)\\s+(?=(?:at|from) \\d)', ' ');
+    g("\\bis at\\s+(?=(?:(?:my|our|the|his|her|their) )?[a-z]+(?:'s)?(?: (?:house|place|home))?\\s+(?:on|at|tomorrow|tonight|today|from|every|this|next)\\b)(?!(?:noon|midnight|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|quarter|half)\\b)", 'at ');
+    g('(^\\s*|[.;\\n]\\s*)(?:(?:my|our|the|kids\'?|all|this week\'s|weekly) )*(?:[a-z]+ )?(?:meetings|classes|lessons|practices|games|activities|events|appointments|birthdays|sports|clubs|chores|errands|dinners|meals|ideas)\\s*:\\s*', '$1');
+    g(`(^\\s*|[.;\\n]\\s*)(?:the\\s+)?[a-z ]+ season (?:starts|begins|opens)\\s+(?:on\\s+)?((?:the )?\\d{1,2}(?:st|nd|rd|th)|${MM} \\d{1,2}(?:st|nd|rd|th)?)\\s*,?\\s*(?:so |and |with )?(?=[^.;\\n]*\\bevery\\b)`, '$1starting $2, ');
+    g('\\bopens? at (\\d\\S*)\\s*,?\\s+(?:and|so)\\s+(?:we|i|they)(?:\'ll| will| can)?\\s+(?:stay|be there) (?:till|until|til) (\\d\\S*)', 'from $1 to $2');
+    g(`(^\\s*|[.;,\\n]\\s*)(?:on\\s+)?${DD}s?\\s+(?:i'm|i am|we're|we are|he's|she's|they're)\\s+${STATE}\\s*(?=[,.;\\n]|$)`, '$1');
+    g('(^\\s*|[.;\\n]\\s*)for (?:(?:the|my|our|all) )*(?:kids|boys|girls|children|twins|son|daughter|family|baby|me|us)\\s*[:,]\\s*(?=[a-z])', '$1');
+    g('(,\\s*|\\band\\s+|[.;]\\s*)(?:be\\s+|get\\s+|come\\s+)?back\\s+(?=(?:at|by|around) \\d)', '$1back home ');
+    g(`\\b(?:i'd like|i want|we want|we need|i need|let's get)\\s+(${MM}|(?:this|next) (?:week|month)|${DD})\\s+to\\s+(?:have|include)\\s+`, (_, w) => (new RegExp(`^${MM}$`, 'i').test(w) ? 'in ' : '') + w + ', ');
+    g('\\b(?:two|three|four|five|[2-5])[- ]day weekend\\b', 'long w\u2060eekend');
+    s = s.replace(/(^\s*|[.;\n]\s*)([a-z][a-z', ]{3,60}):\s+(?=[^.;:\n]*,)/gi, (all, lead, head, at, str) => new RegExp(`\\b(?:${DD}s?|sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat|${MM}|week|weeks|weekdays?|weekends?|month|today|tomorrow|tonight|every|each day|daily|day|days|mornings?|afternoons?|evenings?|nights?|at|from|noon|first|second|third|fourth|last|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b`, 'i').test(head.replace(/one on one/i, '')) || (str.slice(at + all.length).match(/\d|day\b/g) || []).length < 2 || head.trim().split(/\s+/).length < 3 ? all : lead);     // "each kid gets their own time: Anna Monday, Ben Tuesday"
+    g('\\b(morning|afternoon|evening|weekend)s? (?:are|is) (?:for|all about)\\s+', (_, p) => /week/i.test(p) ? 'on weekends ' : `every ${p} `);
+    g(`(^\\s*|[.;\\n]\\s*)(${DD}|today|tomorrow) is (?:my|our|a|an|the) (?:[a-z]+ )?day\\s*,\\s*(?=(?:i|we|he|she|they|so|let's|with)\\b)`, '$1$2, ');
+    g('\\beither ([a-z ]+?) or ', '$1 or '); g('((?:minutes?|hours?)\\s+[a-z]+(?: [a-z]+)?)\\s+after(?:wards?)?(?=\\s*(?:$|[.;,\\n]))', '$1');
+    s = s.replace(/(^\s*|,\s*(?:and\s+)?)(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) (?=(bedtime|bed|breakfast|lunch|dinner|supper|snack|bath|nap|school|homework|recess|wake up)\b)/gi, (all, l, n, _, at, str) => /\b(?:thirty|fifteen|forty|o'clock)\b|\d/i.test(str) || (str.match(/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi) || []).length > 1 ? `${l}at ${n} ` : all);
+    g("\\b(?:it's|it is|it'll be)\\s+(?:my|our|his|her|their|\\w+'s) turn to\\s+", ' ');
+    g('\\b((?:grand)?(?:mom|dad|ma|pa|mother|father|parents)|brother|sister|aunt|uncle|cousins?|nana|friends?|neighbors?)\\s+(?:is|are|will be)\\s+(coming|visiting|staying|arriving|flying|driving)\\b(?!.*\\b(?:move|make room|make time|clear|scoot|shift|free up)\\b)', '$1 $2');
+    g("\\b(?:i think |maybe |probably )*(\\d{1,2}(?::\\d\\d)?(?:\\s*[ap]\\.?m)?)(?:\\s*o'?clock)?\\s+(?:would be|will be|could be|is|sounds|works|would work)\\s+(?:a\\s+)?(?:(?:good|great|best|perfect|fine|nice|okay|ok)(?: time)?\\s+)?for\\s+(?=[a-z])", 'at $1 ');
+    g('\\b4-?h\\b(?=\\s+(?:club|meeting|fair|show|camp|group|project))', 'Four H');
+    g('(?<=[a-z]\\s)(?<!\\b(?:and|then|so|but|right)\\s)after (breakfast|lunch|dinner|supper) (?=at \\d\\S*\\s*(?:$|[.;,\\n]|and\\b))', (_, m) => /dinner|supper/i.test(m) ? 'in the evening ' : ' ');
+    g('\\bsunday school\\b', 'Sun\u2060day school'); g('\\b(?:gets (?:here|in)|(?:will be|is|are) (?:here|in)) (?=(?:at|by|around) \\d)', 'arrives ');
+    g('(?<!\\bwake\\s)\\b(?:everyone|everybody|kids|we\'re|we are|i\'m)(?: is| are)? up (?=(?:at|by) \\d)', 'wake up '); g('(?<!\\b(?:out|ready|time|want|need|have|like|going|got))\\s+to (eat|go|leave|serve) (?=at \\d)', ', $1 ');
+    g(`(^\\s*|[.;,\\n]\\s*)(?:i'm|i am|we're|we are|he's|she's) (?:free|busy|home|open|out|at work) (?:until|till) (\\d\\S*)\\s*,?\\s*(?:and |so |but )?(?:then )?`, '$1at $2 ');
+    g('(^\\s*|[.;,\\n]\\s*)(?:the |my |our )?(first|second|next|last|final) (?:thing|one|activity|up|item|stop)?\\s*(?:is|will be)\\s+(?=[a-z])', '$1');
+    g('(^\\s*|[.;,\\n]\\s*|\\band )(?:the kids |we |i )?do (?:your|my|our|their|his|her|the) (?=[a-z])', '$1');
+    g("\\b([a-z]+(?: [a-z]+)?), (\\d{1,2}(?::\\d\\d)?) (?:to|until|-) (\\d{1,2}(?::\\d\\d)?(?:\\s*[ap]\\.?m)?)(?=\\s*(?:$|[,.;\\n]|and\\b))", '$1 from $2 to $3');
+    g(`\\b((?:on )?(?:${DD}) )?(?:has been |have been |got |was |were |is |are |has )(?:moved|changed|switched|pushed|bumped|rescheduled) (?:back |up )?to (?=\\d)`, '$1at ');
+    g(`\\b(?:my|our|the|his|her) (?:[a-z]+ )?(?:semester|term|course|season|program|session|league|quarter) (?:begins|starts) (?:on )?((?:january|february|march|april|may|june|july|august|september|october|november|december) \\d{1,2}|the \\d{1,2}\\w*),? (?:with|and has|and includes) ([^.;\\n]+)`, '$2 starting $1');
+    g('(^\\s*|[.;\\n]\\s*)(?:(?:my|our|the|all) )*(?:dinners|lessons|lunches|breakfasts|meals|classes|topics|activities|plans|chores|games|practices|appointments|snacks)(?: for)? (this week|next week|this month|next month)\\s*(?:are|is|:|will be)\\s*', '$1$2, ');
+    g('\\b(?:will be|is|are|get) here (?=(?:from |on )?(?:january|february|march|april|may|june|july|august|september|october|november|december|the \\d))', 'here ');
+    g('\\b(?:(?:i|we) (?:need|want|have) )?(?:two|three|four|five|six|seven|[2-7]) ([a-z]+(?: [a-z]+)?)(?: this week| this month)?\\s*:\\s*(?=(?:on )?(?:(?:sun|mon|tues|wednes|thurs|fri|satur)day|the \\d|january \\d))', '$1 ');
+    g('((?:mlk|labor|memorial|veterans|new year\'s|presidents\'?|christmas|columbus)(?: day)?) (?:is|has|means) (?:no school|a day off|off)\\b', 'no school on $1');
+    g("\\b(flies|fly|flying) in (?=(?:on|at) )", '$1 i\u2060n ');
+    g('\\bevery other weekend\\b', 'every other saturday and every other sunday');
+    g(`(^\\s*|[.;\\n]\\s*)mornings (?:(in ${MM}|this month|this week|next week|next month)\\s+)?(?:start|begin) with\\s+`, '$1every morning $2 ');
+    g(`\\b(?:there is|there's|we have|i have)?\\s*no ([a-z]+(?:\\s[a-z]+)?) on (the \\d{1,2}(?:st|nd|rd|th)|${MM} \\d{1,2}(?:st|nd|rd|th)?)\\s*,?\\s*but\\s+(?:there is|there's|we have|i have)?\\s*(?:\\1|it)\\s+(?:is\\s+)?on (?:all )?(?:the )?other (${DD})s\\b`, '$1 every $3 except $2');
+    g('(^\\s*|[.;\\n]\\s*)(next|this) month is (?:january|february|march|april|may|june|july|august|september|october|november|december)\\s*,?\\s*(?:so|and)\\s+', '$1$2 month, ');
+    g(`(^\\s*|[.;\\n]\\s*)(?:there's\\s+|there is\\s+|we have\\s+)?no\\s+[a-z ]+?\\s+(?:in \\w+|this (?:week|month)|next (?:week|month)|today|tomorrow|on ${DD}s?)\\s*,?\\s*but\\s+(?=(?!on )[a-z' ]+\\s(?:is|are|at|on|from|every)\\b)`, '$1');                           // "no soccer in January, but basketball is every Saturday"
+    g("\\b(?:my |our |the )?(?:mom|dad|mother|father|teacher|wife|husband|son|daughter|kids|boss|he|she|they)\\s+(?:wants?|needs?|asked|told|would like|expects?)\\s+(?:me|us|them|him|her|the kids)\\s+to\\s+", ' ');
+    g("\\bstart(?:s|ing)?\\s+([a-z ]+?)\\s+on\\s+(the \\d{1,2}(?:st|nd|rd|th)|\\w+ \\d{1,2}(?:st|nd|rd|th)?)(\\s+(?:at|from)\\s+[^,.;]*?)?\\s*,?\\s+(?:and|then)\\s+(?:it's|it is|it's on|it|then)?\\s*(every\\s+[^.;]*?)(?:\\s+(?:after that|from then on|after))?(?=$|[.;,\\n])", '$1$3 $4 starting $2');
+    g('(^\\s*|[.;\\n]\\s*)(?!(?:next|this|the|my|our|every|each|that|last|first|second|third|fourth|all|whole|overnext) )[a-z]+ week\\s*:\\s*', '$1');                                                                                                                      // "move week: pack on Monday"
+    g('(^\\s*|[.;\\n]\\s*)(?:please\\s+)?(?:plan|map|lay|sketch|block)(?:\\s+out)?\\s+(january|february|march|april|may|june|july|august|september|october|november|december)(?:\\s+(?:for\\s+(?:me|us)|please))*\\s*[:,.]\\s*', '$1in $2, ');
+    g('(^\\s*|[.;\\n]\\s*)(this|next) week is (?:all )?about [a-z ]+?,?\\s+so\\s+', '$1$2 week, ');
+    g('(^\\s*|[.:;,\\n]\\s*)(?:and\\s+)?(?:sun|mon|tues|wednes|thurs|fri|satur)day(?:\'s| is)?\\s+(?:off|free|nothing|empty|open)\\s*(?=$|[.;,\\n])', '$1');                    // "Monday off, Tuesday work"
+    g('\\b(?:(?:on|at)\\s+)?(?:the\\s+)?(first|1st|last|\\d{1,2}(?:st|nd|rd|th))\\s+(?:day\\s+)?of\\s+(?:every|each|the|this)\\s+month\\b', (_, d) => /last/i.test(d) ? 'on the last day of the month' : 'on the ' + (/first/i.test(d) ? '1st' : d));
+    g('\\b(\\d{1,2}(?::\\d\\d)?)\\s+(and\\s+[a-z ]+?\\s+at\\s+\\d{1,2}(?::\\d\\d)?\\s+)(tonight|this (?:morning|afternoon|evening))\\b', (_, t, r, w) => `${t} ${/morn/i.test(w) ? 'am' : 'pm'} ${r}${w}`);   // "dishes at 7 and laundry at 7:30 tonight"
+    g('\\b(mommy|daddy|baby|mom) and me\\b', '$1 \u2060a\u2060nd me'); }
+  { const H = 'one two three four five six seven eight nine ten eleven twelve'.split(' '), hour = w => +w || H.indexOf(w.toLowerCase()) + 1;            // "a quarter to 4", "ten minutes past three"
+    s = s.replace(new RegExp(`\\b(?:an?\\s+)?(quarter|half|(?:five|ten|twenty|\\d{1,2})(?=\\s+minutes?))(?:\\s+minutes?)?\\s+(to|till?|before|of|past|after)\\s+(\\d{1,2}|${H.join('|')})\\b(?!:|\\s*(?:hours?|minutes?))`, 'gi'), (all, q, w, h) => {
+      const n = hour(h), m = /quarter/i.test(q) ? 15 : /half/i.test(q) ? 30 : +q || { five: 5, ten: 10, twenty: 20 }[q.toLowerCase()], back = !/past|after/i.test(w); if (n > 12 || !n || m > 59 || back && m === 30) return all;
+      return back ? `${n === 1 ? 12 : n - 1}:${60 - m}` : `${n}:${String(m).padStart(2, '0')}`; }); }
+  s = s.replace(/\b(every|each) single\b/gi, '$1').replace(/\b(?:on )?both (?=(?:sun|mon|tues?|wed|thu|fri|sat))/gi, 'on ');
+  s = s.replace(/\b(every\s*day|each day|daily|(?:every )?weekdays?)\s*,?\s+but\s+(?:not\s+)?(?:on\s+)?(?=(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b(?!\s+(?:is|has|will)\b))/gi, '$1 except ');
+  s = s.replace(/\b(?:the\s+)?week after next\b/gi, 'in the overnext week').replace(/\b(?:on\s+)?the day after tomorrow\b/gi, 'in two days');
+  s = s.replace(/^\s*(?:(?:okay|ok|so|um+|uh+|well|actually|hey|oh|yeah|yes|alright|all right|wait|claude|no(?! (?:\w+ (?:on|this|next|until|till|after|before)|more|later|earlier|screens?|school|class|classes|work|camp|daycare)\b))\b[\s,]*)+(?=\S)/i, ' ');
   // "The morning will start with yoga at 6"
   s = s.replace(/^\s*(?:(?:the|my|our)\s+)?(morning|afternoon|evening)\s+(?:(?:will|is going to|is gonna|should)\s+)?(?:starts?|begins?)\s+(?:off\s+)?(?:with|by|at)\s+/i, ' in the $1 ');
   // "What I'm gonna do first is piano" is not a question. A time or a day in the middle stays.
@@ -1821,6 +2015,7 @@ CM.spoken = (words, names = []) => {
    "My son has breakfast" -> "breakfast", "Put breakfast on the calendar" -> "breakfast". It peels words off the front and the back until nothing more comes off,
    and never leaves an empty name. "Set the table", "Put away toys" and "Quiet time" stay as they are. */
 CM.shortName = title => {
+  if (CM.shortName.whole?.has(String(title).trim().toLowerCase())) return title;
   const WHO = "(?:i|we|he|she|they|you|it|there|everyone|everybody|(?:(?:the|my|our|both)\\s+)*(?:kids?|children|son|daughter|boys?|girls?|family|mom|dad|sister|brother|whole family)|me and (?:my )?\\w+)";
   const AUX = "(?:'ll|'re|'m|'s|'d|\\s+(?:will|would|should|shall|can|could|must|might|may|am|are|is|was|be|need to|needs to|have to|has to|want to|wants to|wanna|gotta|get to|like to|plan to|usually|always|normally|often|also|just|then|first|all|gonna|going to(?!\\s+(?:the|my|a|school|bed|sleep|church|camp|grandma)\\b)))";
   const DOES = "(?:start(?:s|ing)?(?: off)?(?: with)?|begin(?:s|ning)?(?: with)?|have|has|having|do|does|doing|be|being|eat(?:s|ing)?(?=\\s+(?:breakfast|lunch|dinner|snack)\\b))";
@@ -1829,7 +2024,7 @@ CM.shortName = title => {
     `(?:let's|lets|let us|please|can (?:you|we|i)|could (?:you|we|i)|remind (?:me|us) (?:to|about|of)|remember to|don't forget (?:to|about)?|make sure (?:to|we|i)|make time for|time (?:for|to))\\s+`,
     `(?!(?:mom|dad|\\w+ (?:mom|dad|sister|brother|son|daughter))'s\\s+(?!\\w+ing\\b))${WHO}${AUX}+\\s+`, `${WHO}\\s+(?=${DOES}\\s)`, `(?:will|would|should|gonna|going to(?!\\s+(?:the|my|a|school|bed|sleep|church|camp|grandma)\\b)|want to|need to|have to|wanna|be)\\s+`,
     `(?:start(?:ing)?(?: off)?(?: with)?|begin(?:ning)?(?: with)?|have|has|having)\\s+(?!over\\b|up\\b|fun\\b)`,
-    `(?:add(?:ing)?|insert|enter|schedul(?:e|ing))\\s+(?:in\\s+)?`, `put(?:ting)?\\s+(?:in\\s+|down\\s+)?(?!(?:away|on|up|out|back|together|my|the|all)\\b)`, `set(?:ting)?\\s+(?!(?:the|up|an?|out|my)\\b)`, `(?:create|plan(?:ning)?)\\s+(?!(?:the|an?|my|our|for|art|what)\\b)`,
+    `(?:add(?:ing)?|insert|enter|schedul(?:e|ing))\\s+(?:in\\s+)?`, `put(?:ting)?\\s+(?:in\\s+|down\\s+)?(?!(?:away|on|up|out|back|together|my|the|all|them|it)\\b)`, `set(?:ting)?\\s+(?!(?:the|up|an?|out|my)\\b)`, `(?:create|plan(?:ning)?)\\s+(?!(?:the|an?|my|our|for|art|what)\\b)`,
     `(?:an?\\s+)?(?:new\\s+)?(?:activity|event|thing|box)\\s+(?:called|named|for)\\s+`, `(?:in\\s+)?(?:the\\s+)?(?:morning|afternoon|evening)\\s+(?=${WHO}\\b)`,
   ].map(r => new RegExp('^' + r, 'i'));
   const BACK = [
@@ -1866,7 +2061,7 @@ CM.plainTalk = words => {
   s = s.replace(/\b(at|for|around|about|until|from|to)\s+(?:like|around|about|maybe)\s+(?=\d|an?\s|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon)/gi, '$1 ').replace(/\b(\d{1,2}(?::\d\d)?)\s*-?ish\b/gi, '$1');
   s = s.replace(/\b(?:u+m+|u+h+|e+r+m*|h+m+|you know(?: what)?|i guess|i think(?: that)?|i don't know|i mean|let me (?:think|see)|let's see|or something(?: like that)?|or whatever|and stuff|basically|kind of|kinda|sort of)\b[\s,]*/gi, ' ');
   s = s.replace(/[\s,.]*\b(?:and\s+)?(?:(?:that's|that is|that'll be|that will be)\s+(?:it|all|everything|my (?:day|plan))|i'm (?:all )?done|the end)\b(?:\s+for (?:today|now))?\s*[.!]*\s*$/i, ' ');
-  const START = "(?:okay|ok|alright|all right|so|well|yeah|yes|yep|oh|hey|hi|hello|claude|right|like|actually|anyway|now|please|cool|great)";
+  const START = "(?:okay|ok|alright|all right|so|well|yeah|yes|yep|oh|hey|hi|hello|claude|right|like|actually|anyway|now|please|cool(?! down)|great)";
   const starts = () => { s = s.replace(re(`(^|[.!?;,])\\s*(?:${START}\\b[\\s,]*)+(?=\\S)`), '$1 '); };
   starts();
 
@@ -1878,7 +2073,7 @@ CM.plainTalk = words => {
   // What comes after what: "after that", "next", "second", "finally". Then "I'm gonna do", with or without "and".
   const after = "(?:(?:and|but)\\s+)?(?:then\\s+)?(?:right\\s+)?(?:after(?:\\s+(?:that|this|it|i'm done(?: with (?:that|it))?|i finish(?: (?:that|it))?|we finish))|afterwards?|next(?:\\s+up)?(?=\\s+(?:is|i|i'm|i'll|we|we're|we'll|let's|it's)\\b|\\s*,)|later on|secondly|thirdly|finally|lastly|last of all|to finish)\\b[\\s,]*(?:is\\s+)?(?:then\\s+)?";
   s = s.replace(re(`(?:^|[\\s,.])${after}`), ' , then ');
-  s = s.replace(re(`(?:^|[,.])\\s*(?:and\\s+)?(?:then\\s+)?(?:first(?: of all| off)?|firstly|second|third|fourth|last)\\b[\\s,]*(?=\\S)(?!(?:grade|base|period|place|day|lunch|class|birthday)\\b)`), ' , then ');
+  s = s.replace(re(`(?:^|[,.])\\s*(?:and\\s+)?(?:then\\s+)?(?:first(?: of all| off)?|firstly|second|third|fourth|last)\\b[\\s,]*(?=\\S)(?!(?:grade|base|period|place|day|lunch|class|birthday|weeks?|weekend|(?:and|sun|mon|tues|wednes|thurs|fri|satur)(?:day)?)\\b)`), ' , then ');
   s = s.replace(re(`(?:\\b(?:and|but|or|so)\\s+)?(?:\\bthen\\s+)?(?<!\\b(?:that|what|which|because|when|if|before|after|until|while|where|who|with)\\s)\\b${FRAME}${DO}`), ' , then ');
   // "I'm going to the park", "I'm doing piano", "Can we do piano"
   s = s.replace(re(`(?:\\b(?:and|but|so)\\s+)?(?:\\bthen\\s+)?(?<!\\b(?:that|what|which|because|when|if|before|after|until|while|where|who|with)\\s)\\b(?:i'm|i am|we're|we are|(?:can|could|may|shall|should) (?:i|we))\\s+(?:${SOFT}\\s+)*(?=(?:[a-z]+ing|do|have|play|go|start|practice|make|read|watch|eat)\\b)`), ' , then ');
@@ -1897,6 +2092,204 @@ CM.plainTalk = words => {
 
 </script>
 <script>
+/* WEEKS AND MONTHS IN THE TALK BOX, without Claude (Dec 30).
+   CM.days.mark(words, put)  finds the days in the words and puts marks there. W marks are days: [{ dow }, { dom }, ...].  S marks say how far the plan goes: this week, next month, for 3 weeks.
+   CM.days.real(days, scope, ctx)  turns them into real dates. ctx: { today, dates (on screen), chosen (when no day was said) }.
+   Kinds of day: {all} every day · {dow, every?, next?} · {rel: 1} tomorrow · {dom: 15} · {month, day} · {nth: [1, 3], dow} "first and third Monday" (-1 = last) · {other: true, dow?} every other · {not: [dows]} except
+   · {a, b} from date a to date b · {plus: 1} the day after the last one. */
+CM.days = (() => {
+  const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const D = `(?:${DAYS.join('|')}|mon|tues?|weds?|thu(?:rs?)?|fri)`, M = `(?:${MONTHS.join('|')}|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\\.?`;
+  const dow = w => DAYS.findIndex(d => d.startsWith(w.toLowerCase().slice(0, 3))), mon = w => MONTHS.findIndex(m => m.startsWith(w.toLowerCase().slice(0, 3)));
+  const ORD = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12, thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17, eighteenth: 18, nineteenth: 19, twentieth: 20, thirtieth: 30 };
+  const NUM = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, couple: 2, 'couple of': 2, 'a couple of': 2 };
+  const num = w => +w || NUM[w.toLowerCase()] || 1;
+  const O = Object.keys(ORD).join('|'), TH = `\\d{1,2}(?:st|nd|rd|th)`, N = `(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|couple of|couple)`;
+
+  function mark(s, put) {
+    const W = d => put('W', d), S = o => put('S', o), g = (re, f) => { s = s.replace(new RegExp(re, 'gi'), f); };
+    // "The twenty first", "January fifth" -> 21st, 5th. "The first Monday" and "the first thing" stay.
+    const NOT = `(?!\\s+(?:${D}s?|and\\s+(?:${O}|last)\\s+${D}|week|thing|activity|one|class|period|time|grade|day|step|race|half|lesson|part|slot|of all))\\b`;
+    g(`\\b(the|${M}|and|,|to|through|until)\\s+(twenty|thirty)[\\s-](${O})\\b`, (_, a, t, o) => `${a} ${(/twenty/i.test(t) ? 20 : 30) + ORD[o.toLowerCase()]}th`);
+    g(`\\b(${M}|the)\\s+(${O})\\b${NOT}`, (all, a, o, at, str) => /^the$/i.test(a) && ORD[o.toLowerCase()] < 4 && !/^\s*(?:$|,|and\b|to\b|through\b|of\b|we\b|i\b|there|at\b|from\b|is\b|\d)/i.test(str.slice(at + all.length)) ? all : `${a} ${ORD[o.toLowerCase()]}th`);
+    g(`(${TH}(?:\\s*,)?\\s*(?:and|to|through|,)\\s+(?:the\\s+)?)(${O})\\b${NOT}`, (_, a, o) => `${a}${ORD[o.toLowerCase()]}th`);
+    g(`\\bmwf\\b`, () => ' monday wednesday and friday '); g(`\\b(${D})\\s*/\\s*(${D})\\b`, '$1 and $2'); g(`\\bt(?:ues?)?/th(?:urs?)?\\b`, ' tuesday and thursday ');
+    g(`\\b(?:once|twice|(?:${N}) times)\\s+(?:a|per|each|every)\\s+(?:week|month)\\b(?=.*(?:${D}|the \\d))`, ' ');
+
+    // "No school on the 18th. Museum at 11 that day", "mark the 7th for picture day", "make Friday a half day", "weekends are for sports, soccer at 9"
+    g(`\\b(?:on\\s+|this\\s+)?${D},?\\s+(?:the\\s+)?(\\d{1,2}(?:st|nd|rd|th))\\b(?!\\s+grad)`, ' on the $1'); g(`\\b(?:on\\s+)?${D},?\\s+(?:the\\s+)?(${M}\\s+\\d{1,2})\\b(?!:)`, ' on $1');          // "Thursday the 21st": the number says it all
+    g(`\\b(${D})\\s+(1[0-2]|[1-9])(?=\\s*(?:$|[,.;\\n]|and\\b))`, '$1 at $2');                                                          // "brunch Sunday 11"
+    g(`\\b(?:and|but)\\s+(?:on\\s+|this\\s+|next\\s+)*${D}\\s+(?:there's|there is|we have|they have|is)\\s+no\\s+(?:school|class|work|camp|daycare)\\s*(?=$|[.;\\n])`, ' ');
+    g(`\\b(?:(?:we're|we are|i'm|i am|they're|the kids are)\\s+)?(?<!\\b(?:get|gets|getting|got|drop|dropping)\\s)off\\s+(?:from\\s+)?(?:school|work)\\b(?:\\s+so)?`, ', ');
+    g(`\\b(?:and\\s+)?(?:it\\s+|they\\s+|which\\s+|that\\s+)?(?:will\\s+|'ll\\s+)?(?:runs?|lasts?|goes|go|continues?)\\s+(?=(?:for\\s+${N}\\s+(?:weeks|days)|(?:until|till|through)\\s+(?:the\\s+\\d|${M}\\s+\\d))\\b)`, ' ');
+    g(`\\b(?:starts?|begins?)\\s+(?:on\\s+)?((?:the\\s+)?(?:${M}\\s+)?\\d{1,2}(?:st|nd|rd|th)?)\\s*[.,]?\\s*(?:(?:and|then|it's|it is|it|goes|runs|meets|happens|is|continues|repeats)\\s+)*(?=(?:every|each|on\\s+${D}s)\\b)`, ' starting $1 ');
+    g(`\\b(weekdays?|weekends?|school days?)\\s+(mornings?|afternoons?|evenings?|nights?)\\b`, (_, d, p) => `${d} in the ${/night/i.test(p) ? 'evening' : p.replace(/s$/i, '')}`);
+    g(`(?<!\\b(?:in|of|for|during|all|this|every)\\s)\\b(${M})\\s+from\\s+(?=\\d{1,2}(?:st|nd|rd|th)?\\s*(?:to|through|-)\\s*\\d{1,2}(?:st|nd|rd|th)?\\b(?!\\s*(?::|[ap]\\.?m)))`, '$1 ');
+    const SOME = `(?:the\\s+)?(?:${D}s?|${TH}|${M}\\s+\\d{1,2}(?:st|nd|rd|th)?|weekends?|weekdays?|today|tomorrow)`;
+    g(`\\b(?:there(?:'s| is| will be)\\s+|(?:we|i|they|the kids|he|she)\\s+(?:have|has|don't have|doesn't have)\\s+)?(?:no|any)\\s+(?:school|class(?:es)?|work|camp|daycare)\\s+(?=(?:on\\s+|for\\s+|this\\s+|next\\s+)*(?:${SOME}|week\\b))`, ' ');
+    g(`\\b(?:school|daycare|work|camp)(?:'s| is| will be)\\s+(?:off|closed|out|cancell?ed)\\s+(?=(?:on\\s+|for\\s+|this\\s+|next\\s+)*(?:${SOME}|week\\b))`, ' ');
+    g(`\\b(?:on\\s+)?(?:that|the same|this same)\\s+(?:same\\s+)?day\\b`, ' ');
+    g(`\\b(?:mark|block|circle|save|reserve|hold)(?:\\s+(?:down|off|out|on))?\\s+(?=${SOME}\\b)`, ' on ');
+    g(`\\b(?:make|keep)\\s+(${SOME})\\s+an?\\s+[a-z]+\\s+day\\b(\\s*,?\\s*(?:so|and|with))?`, 'on $1, ');
+    g(`\\b(${SOME})\\s+(?:is|are)\\s+(?:for|about|all about)\\s+[a-z ]+?(?=[,:]\\s*[a-z ]+\\s(?:at|from)\\s+\\d)`, '$1');
+
+    // One date and many: "January 5 to 9", "from the 5th through the 9th", "1/15"
+    const one = (m, d) => m ? { month: mon(m), day: parseInt(d) } : { dom: parseInt(d) }, ok = d => parseInt(d) >= 1 && parseInt(d) <= 31;
+    const UNTIL = `(?:until|till|through|thru|up to|ending(?: on)?)`;
+    g(`\\b(?:(?:on|from|for|between)\\s+)?(?:the\\s+)?(${M})\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:-|to|through|thru|until|till|and(?=\\s+(?:the\\s+)?${M}))\\s*(?:the\\s+)?(?:(${M})\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\b(?!\\s*(?::\\d|[ap]\\.?m\\b|o'?clock))`, (all, m, a, m2, b) => ok(a) && ok(b) && /\band\b/i.test(all) && !/between/i.test(all) ? W([one(m, a), one(m2 || m, b)]) : ok(a) && ok(b) && (m2 || +b > +a) ? W([{ a: one(m, a), b: one(m2 || m, b) }]) : all);
+    g(`\\b(?:(?:on|from|for|between)\\s+)?(?:the\\s+)?(\\d{1,2})(st|nd|rd|th)\\s*(?:-|to|through|thru|until|till)\\s*(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)(?:\\s+of\\s+(${M}))?\\b`, (all, a, _, b, m) => ok(a) && ok(b) ? W([{ a: one(m, a), b: one(m, b) }]) : all);
+    g(`\\b(?:on\\s+)?(${M})\\s+(\\d{1,2})((?:\\s*,\\s*\\d{1,2})*)\\s*,?\\s+and\\s+(\\d{1,2})\\b(?!\\s*(?::\\d|[ap]\\.?m\\b|o'?clock|${M}))`, (all, m, d, l, b) => ok(d) && ok(b) && +b > +d ? W([d, ...(l.match(/\d+/g) || []), b].map(x => one(m, x))) : all);    // "January 5, 12, and 19"
+    g(`\\b(?:in|for|during)\\s+(${M})\\s+(?:and|through|to)\\s+(${M})\\b(?!\\s+\\d)`, (_, a, b) => S({ named: mon(a), to: mon(b) }));
+    g(`\\b(?:for\\s+|during\\s+|in\\s+)?(?:the\\s+)?(first|last)\\s+(two|three|2|3)\\s+weeks\\s+(?:of|in)\\s+(?:(${M})|(?:the|this)\\s+month)\\b`, (_, o, n, m) => { const k = num(n) * 7, d = x => m ? { month: mon(m), day: x } : { dom: x }; return W([/first/i.test(o) ? { a: d(1), b: d(k) } : { a: d(31 - k + 1), b: d(m && [3, 5, 8, 10].includes(mon(m)) ? 30 : m && mon(m) === 1 ? 28 : 31) }]); });
+    // How far: "until January 20th", "starting on the 5th", "for 3 weeks"
+    const WHEN = `(?:(${M})\\s+(\\d{1,2})(?:st|nd|rd|th)?|(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th))`;
+    g(`\\b${UNTIL}\\s+${WHEN}(?!\\s*[:\\d])\\b`, (all, m, d, d2) => S({ until: one(m, d || d2) }));
+    g(`\\b(?:starting|beginning|start|begin|from)\\s+(?:on\\s+)?${WHEN}(?!\\s*[:\\d])\\b`, (all, m, d, d2) => S({ start: one(m, d || d2) }));
+    g(`\\b(?:starting|beginning)\\s+(?:on\\s+|this\\s+)?(${D})\\b(?=.*\\b(?:for|until)\\b)`, (_, d) => S({ start: { dow: dow(d) } }));
+    g(`\\b(?:for|over|during)?\\s*(?:the\\s+)?(?:next|following)\\s+(${N})\\s+(weeks|days)\\b`, (_, n, k) => S(/week/i.test(k) ? { weeks: num(n) } : { days: num(n) }));
+    g(`\\bfor\\s+(${N})\\s+(weeks|days)\\b(?:\\s+(?:in a row|straight))?`, (_, n, k) => S(/week/i.test(k) ? { weeks: num(n) } : { days: num(n) }));
+
+    // "On Valentine's Day", "on Christmas"
+    const DAY = { "new year's eve": [12, 31], "new year's(?: day)?": [1, 1], "valentine'?s?(?: day)?": [2, 14], "(?:st\\.?|saint) patrick'?s(?: day)?": [3, 17], 'halloween': [10, 31], 'christmas eve': [12, 24], 'christmas(?: day)?': [12, 25], '(?:the )?(?:fourth|4th) of july': [7, 4], 'groundhog day': [2, 2], 'veterans day': [11, 11] };
+    for (const k in DAY) g(`(^\\s*|[.;,\\n]\\s*)${k}(?=\\s+(?:brunch|breakfast|lunch|dinner|party|parade|fireworks|picnic|concert|service|church|gifts|presents)\\b)(?![^.;,\\n]*\\b(?:on|today|tomorrow|tonight|this|next|${D})\\b)`, (_, a) => a + W([{ month: DAY[k][0] - 1, day: DAY[k][1] }]));
+    for (const k in DAY) g(`\\bon\\s+${k}(?=\\s)`, () => W([{ month: DAY[k][0] - 1, day: DAY[k][1] }]));
+    for (const k in DAY) g(`\\b(?:on|for)\\s+${k}(?=\\s*(?:$|[,.;:]|(?:at|from|we|i|there|the|is|have|let's)\\b))`, () => W([{ month: DAY[k][0] - 1, day: DAY[k][1] }]));
+    for (const [k, m, d, n] of [['(?:mlk|martin luther king(?: jr\\.?)?) day', 0, 1, 3], ["presidents?'? day", 1, 1, 3], ['memorial day', 4, 1, -1], ['labor day', 8, 1, 1], ['thanksgiving(?: day)?', 10, 4, 4], ["mother'?s day", 4, 0, 2], ["father'?s day", 5, 0, 3]]) g(`\\b(?:on|for)\\s+${k}(?=\\s*(?:$|[,.;:]|(?:at|from|we|i|there|the|is|have|let's)\\b))`, () => W([{ nth: [n], dow: d }]) + S({ named: m }));
+    // Weeks and months
+    g(`\\b(?:on\\s+|for\\s+|in\\s+)?(?:the\\s+)?overnext\\s+week\\b`, () => S({ inweeks: 2 }));
+    g(`\\ba\\s+week\\s+from\\s+(?:(today|now)|(tomorrow)|(?:this\\s+)?(${D}))\\b`, (_, t, m, d) => W([d ? { dow: dow(d), from: 7 } : { rel: m ? 8 : 7 }]));
+    g(`\\bin\\s+(${N})\\s+(days|weeks)\\b`, (_, n, k) => W([{ rel: num(n) * (/week/i.test(k) ? 7 : 1) }]));
+    g(`\\bevery\\s+(three|four|five|six|ten|\\d+)\\s+days\\b`, (_, n) => W([{ step: num(n) }]));
+    const FOR = `(?:(?:for|in|during|of|over|on|through|throughout)\\s+)?`, WH = `(?:(?:all|the whole|the entire|this whole|entire|the full)(?:\\s+(?:of|the|this))?\\s+)`;
+    g(`\\b${FOR}(?:the\\s+)?week\\s+of\\s+(?:the\\s+)?${WHEN}\\b`, (_, m, d, d2) => S({ weekOf: one(m, d || d2) }));
+    g(`\\b${FOR}(?:the\\s+)?(first|second|third|fourth|last)\\s+week(?:\\s+(?:of|in)\\s+(?:(${M})|(next month)|(?:the|this)\\s+month))?\\b`, (_, o, m, nx) => S({ nthWeek: /last/i.test(o) ? -1 : ORD[o.toLowerCase()], ...(m ? { named: mon(m) } : nx ? { nextmonth: true } : {}) }));
+    g(`\\b${FOR}week\\s+(one|two|three|four|five|[1-5])\\b`, (_, n) => S({ nthWeek: num(n) }));
+    for (let i = 0; i < 2; i++) g(`\\b(1st|2nd|3rd|4th|5th)(?=(?:\\s*,\\s*|\\s+and\\s+(?:the\\s+)?|\\s+)(?:(?:${O}|last)\\s+)?${D}s?\\b)`, (_, o) => ({ 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth' })[o[0]]);
+    g(`\\b(?:on\\s+)?(?:the\\s+)?(first|last)\\s+day\\s+of\\s+(?:(${M})|(next month)|(?:the|this|every|each)\\s+month)\\b`, (_, o, m, nx) => W([{ dom: /last/i.test(o) ? -1 : 1 }]) + (m ? S({ named: mon(m) }) : nx ? S({ nextmonth: true }) : ''));
+    g(`\\b(?:on\\s+|for\\s+)?(?:the\\s+)?weekend\\s+of\\s+(?:the\\s+)?${WHEN}\\b`, (_, m, d, d2) => W([{ sat: one(m, d || d2) }]));
+    g(`\\b(?:for\\s+|during\\s+)?(?:the\\s+)?(?:rest|remainder)\\s+of\\s+(?:the|this)\\s+(week|month)\\b`, (_, w) => S({ [w.toLowerCase()]: true, rest: true }));
+    // "The first and third Monday of the month", "the last Friday in January"
+    g(`\\b(?:on\\s+)?(?:every\\s+|the\\s+)?((?:(?:${O}|last)(?:\\s*,\\s*|\\s+and\\s+(?:the\\s+)?)?)+)\\s+(${D})s?(?:\\s+(?:of|in)\\s+(?:(${M})|(next month)|(?:the|this|each|every)\\s+month))?\\b`, (all, o, d, m, nx, at, str) => {
+      const list = o.toLowerCase().match(new RegExp(`${O}|last`, 'g')).map(x => x === 'last' ? -1 : ORD[x]); if (list.some(n => n > 5)) return all;
+      if (/^\s*(?:first|second)\s*$/i.test(o) && !/\bthe\b|\bevery\b/i.test(all) && !m && !nx && !/month/i.test(all)) return all.replace(o, ' ');            // "first Monday we ..."
+      if (/\bevery\s+second\b/i.test(all)) return W([{ other: true, dow: dow(d) }]) + (m ? S({ named: mon(m) }) : '');
+      return W([{ nth: list, dow: dow(d) }]) + (m ? S({ named: mon(m) }) : nx ? S({ nextmonth: true }) : ''); });
+    g(`\\b(?:on\\s+|for\\s+|over\\s+)?(?:the\\s+)?(first|second|third|fourth|last)\\s+weekend(?:\\s+(?:of|in)\\s+(?:(${M})|(next month)|(?:the|this|each|every)\\s+month))?\\b`, (_, o, m, nx) => W([{ weekend: /last/i.test(o) ? -1 : ORD[o.toLowerCase()] }]) + (m ? S({ named: mon(m) }) : nx ? S({ nextmonth: true }) : ''));
+    g(`\\b(?:on\\s+|for\\s+|over\\s+)?(this|next|this coming)\\s+weekend\\b`, (_, q) => W([{ soon: /next/i.test(q) ? 7 : 0 }]));
+    g(`\\bevery\\s+other\\s+(day|${D})s?\\b`, (_, d) => W([/^day$/i.test(d) ? { other: true } : { other: true, dow: dow(d) }]));
+    g(`\\b(?:on\\s+)?(?:the\\s+)?(first|last)\\s+(two|three)\\s+(${D})s(?:\\s+(?:of|in)\\s+(?:(${M})|(next month)|(?:the|this|each|every)\\s+month))?\\b`, (_, o, n, d, m, nx) => W([{ nth: /last/i.test(o) ? (/two/i.test(n) ? [-2, -1] : [-3, -2, -1]) : /two/i.test(n) ? [1, 2] : [1, 2, 3], dow: dow(d) }]) + (m ? S({ named: mon(m) }) : nx ? S({ nextmonth: true }) : ''));
+    g(`\\bevery\\s+other\\s+week\\s+on\\s+(${D})s?\\b`, (_, d) => W([{ other: true, dow: dow(d) }]));
+    const every = `(?:${WH}|(?:every\\s*day|each\\s+day|daily)\\s+(?:for\\s+|of\\s+|in\\s+)?(?:the\\s+)?)`;
+    const all = (_, e, ...r) => (e ? W([{ all: true }]) : '');
+    g(`\\b(${every})?${FOR}next\\s+week\\b`, (_, e) => all(_, e) + S({ nextweek: true }));
+    g(`\\b(${every})?${FOR}next\\s+month\\b`, (_, e) => all(_, e) + S({ nextmonth: true }));
+    g(`\\b(${every})?${FOR}(?:this|the|my|our)\\s+week\\b(?!\\s*(?:day|end))`, (_, e) => all(_, e) + S({ week: true }));
+    g(`\\b(${every})${FOR}week\\b(?:\\s+long)?`, () => W([{ all: true }]) + S({ week: true }));
+    g(`\\b(${every})?${FOR}(?:this|the|my|our)\\s+month\\b(?:\\s+of\\s+(${M}))?`, (_, e, m) => all(_, e) + S(m ? { named: mon(m) } : { month: true }));
+    g(`\\b(${every})${FOR}month\\b(?:\\s+long)?`, () => W([{ all: true }]) + S({ month: true }));
+    g(`\\b(${every})?(?:for|in|during|throughout|of|over|(?<=\\u27e7\\s*)in)\\s+(?:the\\s+month\\s+of\\s+)?(${M})\\b(?!\\s+\\d{1,2}(?!\\d|\\s*(?:[ap]\\.?m\\b|:\\d|o'?clock)))`, (_, e, m) => all(_, e) + S({ named: mon(m) }));
+    g(`\\b(${every})(${M})\\b(?!\\s+\\d{1,2}(?!\\d|\\s*(?:[ap]\\.?m\\b|:\\d|o'?clock)))`, (_, e, m) => W([{ all: true }]) + S({ named: mon(m) }));
+
+    // "Every day except Sunday"
+    g(`\\b(?:every\\s*day|each\\s+day|daily|all\\s+days?)\\b(\\s*,)?(?=\\s*(?:except|but not|besides|other than|but)\\b)`, () => W([{ all: true }]));
+    g(`(?:,\\s*)?\\b(?:except|besides|other than|excluding|but not|skipping|skip)\\s+(?:for\\s+|on\\s+)*((?:(?:the\\s+)?(?:${M}\\s+\\d{1,2}(?:st|nd|rd|th)?|${TH})(?:\\s*,\\s*|\\s+and\\s+|\\s+or\\s+)?)+)`, (_, l) => W([{ not: [], off: (l.match(new RegExp(`${M}\\s+\\d{1,2}|\\d{1,2}(?=st|nd|rd|th)`, 'gi')) || []).map(x => /^\d/.test(x) ? one(null, x) : one(x.split(/\s+/)[0], x.split(/\s+/)[1])) }]) + ' ');
+    g(`(?:,\\s*)?\\b(?:except|besides|other than|excluding|but not|but(?=\\s+(?:on\\s+)?${D}s?\\s*(?:$|[,.;])))\\s+(?:for\\s+|on\\s+|the\\s+)*((?:(?:${D}s?|weekends?)(?:\\s*,\\s*|\\s+and\\s+|\\s+or\\s+)?)+)`, (_, l) => W([{ not: (l.match(new RegExp(`${D}|weekend`, 'gi')) || []).flatMap(x => /weekend/i.test(x) ? [0, 6] : [dow(x)]) }]) + ' ');
+
+    // "On the 3rd, 10th and 17th", "January 5th", "the 15th"
+    g(`\\b(?:on\\s+)?(?:the\\s+)?(${M})\\s+(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)?((?:\\s*(?:,|and)\\s*(?:the\\s+)?${TH})*)(?!\\s*(?::\\d|[ap]\\.?m\\b|o'?clock))(?:\\s*,?\\s*20\\d\\d)?\\b`, (all, m, d, more) => ok(d) ? W([one(m, d), ...(more.match(/\d+/g) || []).map(x => one(m, x))]) : all);
+    g(`\\b(?:on\\s+)?(?:the\\s+)?(\\d{1,2})(?:st|nd|rd|th)\\s+of\\s+(${M})\\b`, (_, d, m) => W([one(m, d)]));
+    g(`\\b(?:(?:on|for)\\s+)?(?:the\\s+)?(${TH})((?:\\s*(?:,|,?\\s*and)\\s*(?:on\\s+)?(?:the\\s+)?${TH})*)(?:\\s+of\\s+(?:the|this)\\s+month)?(?!\\s+(?:grade|graders?|birthday|street|avenue|place|time|floor|inning|period|hour|anniversary))\\b`, (all, d, more, at, str) => ok(d) && !/\bgrade\b/i.test(str.slice(at, at + 20)) && /\bthe\b|\bon\b/i.test(all) || /^\s*(?:$|[,:;.\u27e6-])|^\s+(?:is|at|from|we|i|has|have|there)\b|(?:^|[.;,\n]\s*)$/i.test(str.slice(at + all.length)) || !str.slice(0, at).trim() || /[.;,\n\u27e7]\s*$/.test(str.slice(0, at)) ? W([one(null, d), ...(more.match(/\d+/g) || []).map(x => one(null, x))]) : all);
+    g(`(?<![\\d:/])\\b(1[0-2]|[1-9])/(3[01]|[12]\\d|0?[1-9])(?:/\\d{2,4})?\\b(?!\\s*(?:cup|of|hour|mile))`, (_, m, d) => W([{ month: m - 1, day: +d }]));
+    g(`\\b(?:on\\s+)?the\\s+(?:very\\s+)?(?:next|following)\\s+day\\b|\\bthe\\s+day\\s+after(?!\\s+tomorrow)(?:\\s+(?:that|this))?\\b`, () => W([{ plus: 1 }]));
+    g(`\\b(?:every|each)\\s+(?:single\\s+)?(?:weekday|school\\s*day)s?\\b`, 'weekdays');
+    return s;
+  }
+
+  // ---- Real dates ----
+  const at = (y, m, d) => new Date(y, m, d), plus = (d, n) => at(d.getFullYear(), d.getMonth(), d.getDate() + n), run = (a, n) => Array.from({ length: n }, (_, i) => plus(a, i));
+  const monthOf = (y, m) => run(at(y, m, 1), at(y, m + 1, 0).getDate()), weekOf = d => run(plus(d, -d.getDay()), 7);
+  const day0 = d => at(d.getFullYear(), d.getMonth(), d.getDate());
+  function real(days, scope, ctx) {
+    const today = day0(ctx.today), screen = ctx.dates, monthView = screen.length > 7, mid = screen[screen.length >> 1];
+    const y = today.getFullYear(), named = m => monthOf(m < today.getMonth() - 1 ? y + 1 : m > today.getMonth() + 9 ? y - 1 : y, m);
+    const has = days && days.length, sc = scope || {};
+    // The month somebody means when they say "the 15th"
+    const month = sc.nextmonth ? monthOf(y, today.getMonth() + 1) : sc.named != null ? named(sc.named) : monthView ? monthOf(mid.getFullYear(), mid.getMonth()) : monthOf(y, today.getMonth());
+    const exact = d => {                                                                                    // one date: { dom } or { month, day } or { dow }
+      if (d.dow != null) return plus(today, (d.dow - today.getDay() + 7) % 7);
+      if (d.month != null) { const x = named(d.month)[d.day - 1]; return x; }
+      const x = d.dom < 0 ? month.at(d.dom) : month[d.dom - 1]; if (!x) return null;
+      return x < today && !scope && !monthView && x.getMonth() === today.getMonth() && x.getFullYear() === y ? monthOf(y, today.getMonth() + 1)[d.dom - 1] || null : x;
+    };
+    let span = null;
+    if (sc.weekOf) { const x = exact(sc.weekOf); span = x && weekOf(x); }
+    else if (sc.inweeks) span = weekOf(plus(today, 7 * sc.inweeks));
+    else if (sc.nthWeek) { const first = month[0], start = plus(first, -first.getDay()), rows = []; for (let k = start; k <= month.at(-1); k = plus(k, 7)) rows.push(run(k, 7)); if (rows[0].filter(d => d.getMonth() === first.getMonth() && d.getDay() % 6).length < 3) rows.shift(); if (rows.at(-1).filter(d => d.getMonth() === first.getMonth() && d.getDay() % 6).length < 3) rows.pop(); span = sc.nthWeek < 0 ? rows.at(-1) : rows[Math.min(sc.nthWeek, rows.length) - 1]; }
+    else if (sc.nextweek) span = weekOf(plus(today, 7));
+    else if (sc.week) span = !monthView && screen.length === 7 ? screen : weekOf(monthView ? today : screen[0]);
+    else if (sc.nextmonth || sc.named != null || sc.month) span = sc.to != null && sc.to !== sc.named ? month.concat(monthOf(month[0].getFullYear() + (sc.to < sc.named ? 1 : 0), sc.to)) : month;
+    if (sc.rest && span) span = span.filter(k => k >= today);
+    if (sc.weeks || sc.days || sc.start || sc.until) {
+      const a = sc.start ? exact(sc.start) : span ? span[0] : today, b = sc.until ? exact(sc.until) : null;
+      if (a) { const n = sc.weeks ? sc.weeks * 7 : sc.days || (b ? Math.round((b - a) / 864e5) + 1 : span ? Math.max(1, Math.round((span.at(-1) - a) / 864e5) + 1) : (sc.start && monthOf(a.getFullYear(), a.getMonth()).at(-1).getDate() - a.getDate() + 1)); span = run(a, Math.max(1, Math.min(n, 370))); }
+    }
+    if (!has && !span) return ctx.chosen.slice();
+    // "Weekdays from January 11 to January 22": the days inside those dates
+    const range = has && days.find(d => d.a), inside = range && days.some(d => d.dow != null || d.all || d.other);
+    if (inside) { const a = exact(range.a), b = exact(range.b); if (a && b && b >= a) span = run(a, Math.min(370, Math.round((b - a) / 864e5) + 1)); }
+    const list = has ? inside ? days.filter(d => !d.a) : days : [], out = new Map(), add = d => d && out.set(d.toDateString(), d), not = new Set(list.flatMap(d => d.not || []));
+    const real1 = list.filter(d => !d.not), week = monthView ? screen : screen.length === 7 ? screen : weekOf(screen[0]), where = span || week;
+    if (!real1.length) (span ? (span.length > 14 ? span : span.filter(d => sc.days || d.getDay() % 6)) : week).forEach(add);        // only "next week": school days
+    for (const d of real1) {
+      if (d.all) where.forEach(add);
+      else if (d.rel != null) add(plus(today, d.rel));
+      else if (d.from) add(plus(today, (d.dow - today.getDay() + 7) % 7 + d.from));
+      else if (d.step) where.filter(k => k >= today || where[0] > today || !where.some(q => q >= today)).filter((_, i) => i % d.step === 0).forEach(add);
+      else if (d.a) { const a = exact(d.a), b = exact(d.b); if (a && b && b >= a) run(a, Math.min(370, Math.round((b - a) / 864e5) + 1)).forEach(add); }
+      else if (d.sat) { const x = exact(d.sat); if (x) { const k = plus(x, x.getDay() === 0 ? -1 : 6 - x.getDay()); add(k); add(plus(k, 1)); } }
+      else if (d.weekend) { const x = month.filter(k => k.getDay() === 6), k = d.weekend < 0 ? x.at(-1) : x[d.weekend - 1]; if (k) { add(k); add(plus(k, 1)); } }
+      else if (d.soon != null) { const k = plus(today, (today.getDay() === 0 ? -1 : 6 - today.getDay()) + d.soon); if (k >= today) add(k); add(plus(k, 1)); }
+      else if (d.nth) { let m = month; const pick = m => d.nth.map(n => { const x = m.filter(k => k.getDay() === d.dow); return n < 0 ? x.at(n) : x[n - 1]; }).filter(Boolean); let x = pick(m); if (!scope && !monthView && x.every(k => k < today)) x = pick(monthOf(y, today.getMonth() + 1)); x.forEach(add); }
+      else if (d.other) { const r = span || (monthView ? screen : d.dow != null ? run(today, 28) : week); r.filter(k => (d.dow == null || k.getDay() === d.dow) && (k >= today || r[0] > today || r.at(-1) < today)).filter((_, i) => i % 2 === 0).forEach(add); }
+      else if (d.dow != null && span) (d.next ? [weekOf(plus(today, 7))[d.dow]] : span.filter(k => k.getDay() === d.dow)).forEach(add);
+      else if (d.every || d.run && monthView && !d.next) week.filter(k => k.getDay() === d.dow).forEach(add);
+      else if (d.next) add(weekOf(plus(today, 7))[d.dow]);
+      else if (d.dow != null) { const hits = week.filter(k => k.getDay() === d.dow); if (screen.length === 1 && real1.length < 3) add(plus(screen[0], (d.dow - screen[0].getDay() + 7) % 7)); else add(hits.find(k => k >= today) || hits[0]); }
+      else if (d.dom || d.month != null) add(exact(d));
+    }
+    const off = list.flatMap(d => d.off || []).map(exact).filter(Boolean).map(d => +d);
+    return [...out.values()].filter(d => !not.has(d.getDay()) && !off.includes(+d)).sort((a, b) => a - b);
+  }
+  // "The next day": one more than the days before
+  const after = (days, n) => (days || [{ rel: 0 }]).slice(-1).map(d => d.dow != null ? { dow: (d.dow + n) % 7 } : d.dom ? { dom: d.dom + n } : d.day ? { month: d.month, day: d.day + n } : { rel: (d.rel || 0) + n });
+  return { mark, real, after };
+})();
+
+</script>
+<script>
+/* WORDS THE TALK BOX KNOWS (Dec 30), used by brain.js. Add words here when an activity is not understood.
+   nouns: things you do ("lunch", "cello"). actions: verbs that are part of the name ("feed the dog"). people: never cut off. plan: words about planning, never part of the name. */
+CM.words = (() => {
+  const list = s => s.trim().split(/\s*,\s*/).filter(Boolean);
+  const nouns = list(`breakfast, lunch, dinner, supper, brunch, snack, snacks, dessert, picnic, barbecue, bbq, cookout, potluck, meal, tea time, coffee,
+    school, preschool, kindergarten, daycare, homeschool, class, classes, lesson, lessons, lecture, seminar, workshop, tutoring, study hall, field trip, assembly, recess, circle time, center time, centers, show and tell,
+    homework, math, science, reading, writing, spelling, phonics, handwriting, grammar, vocabulary, english, spanish, french, chinese, mandarin, latin, german, history, geography, social studies, biology, chemistry, physics, algebra, geometry, health class, pe, gym, art, arts and crafts, crafts, craft, music, choir, band, orchestra, drama, theater, coding, robotics, stem, computer class, test, quiz, exam, book report, book club, science project, art project, worksheet, worksheets,
+    piano, violin, viola, cello, guitar, drums, flute, clarinet, trumpet, ukulele, saxophone, recorder, voice lesson,
+    soccer, baseball, softball, basketball, football, volleyball, hockey, lacrosse, tennis, golf, badminton, ping pong, pickleball, rugby, cricket, wrestling, karate, judo, taekwondo, martial arts, fencing, archery, boxing, gymnastics, ballet, dance, tap dance, cheer, cheerleading, zumba, yoga, pilates, swimming, swim, swim team, diving, skating, ice skating, skateboarding, skiing, snowboarding, surfing, sledding, bowling, climbing, hiking, hike, biking, bike ride, cycling, jogging, running, track, cross country, stretching, workout, exercise, weights, meditation, chess, scouts, cub scouts, girl scouts, boy scouts,
+    bath, baths, shower, showers, nap, naps, nap time, bedtime, bed, quiet time, rest time, free time, free play, play time, playtime, playdate, play date, screen time, tv time, tv, video games, minecraft, legos, lego time, puzzle, puzzles, board games, board game, movie, movies, movie night, game night, family time, story time, stories, storytime, devotions, prayer, prayers, church, sunday school, temple, mosque, mass, bible study, youth group,
+    chores, chore time, dishes, laundry, vacuuming, cleaning, cleanup, housework, yard work, gardening, groceries, grocery shopping, shopping, errands,
+    work, meeting, meetings, staff meeting, conference, conference call, phone call, zoom call, interview, appointment, dentist, dentist appointment, doctor, doctor's appointment, checkup, therapy, haircut, eye exam, vet, orthodontist,
+    book fair, science fair, book club, book report, bake sale, craft fair, garage sale, food drive, spelling bee, talent show, picture day, pajama day, field day, sports day, game day, spirit day, family walk, family time, family dinner, family lunch, family breakfast, family meeting, family movie, family movie night, family game night, family photo, family picture, pizza night, taco night, taco tuesday, pizza party,
+    party, birthday party, birthday, wedding, reception, recital, concert, show, performance, rehearsal, dress rehearsal, ceremony, graduation, parade, festival, fair, carnival, fireworks, sleepover, reunion, funeral, baby shower, date night, holiday party, egg hunt,
+    practice, game, match, tournament, meet, race, training, camp, club, playground, park, zoo, museum, aquarium, library, beach, pool, lake, farm, farmers market, mall, store, airport, flight, vacation, road trip, carpool, pickup, drop off, bus, train, break, intermission, walk, run, jog`);
+  const actions = list(`accompany, act, answer, apply, arrange, arrive, ask, assemble, attend, babysit, bake, bathe, bike, blow, boil, borrow, bring, brush, build, buy, call, camp, carve, catch, celebrate, change, charge, chat, check, chop, clean, clear, climb, collect, color, comb, come, coming, cook, copy, count, cut, cuddle, dance, decorate, deliver, design, dig, dress, draw, drink, drive, driving, drop, dry, dust, edit, email, empty, enjoy, exercise, explore, facetime, feed, fill, find, finish, fish, fix, floss, fly, fold, gather, go, goes, going, grade, greet, grill, grab, grocery, hang, harvest, help, hide, hike, hit, hold, hug, invite, iron, jog, join, jump, kick, knit, learn, leave, leaving, lift, light, listen, load, lock, mail, make, mark, measure, meditate, meet, memorize, mix, mop, mow, nap, open, order, organize, pack, paint, pay, pet, pick, picking, plant, play, playing, polish, post, pour, practice, pray, prep, prepare, preparing, present, print, program, race, rake, read, record, recycle, refill, rehearse, relax, repair, replace, research, rest, return, review, ride, riding, rinse, roast, run, running, sand, scrub, sell, send, serve, sew, shave, shop, shovel, show, shower, sing, sit, skate, sketch, ski, sleep, sort, spray, stay, stir, stop, stretch, study, submit, surf, sweep, swim, swing, take, taking, talk, teach, test, text, throw, tidy, toast, toss, trade, train, travel, trim, tuck, turn, type, unload, unpack, vacuum, visit, visiting, volunteer, vote, wake, walk, walking, wash, watch, watching, water, wax, weed, weigh, wipe, wrap, write, yell, zoom, put on, put away, set the, set up, get up, get dressed, get ready, get home`);
+  const people = list(`mom, mommy, mama, dad, daddy, papa, mother, father, parents, grandma, grandpa, grandmother, grandfather, nana, grandparents, aunt, uncle, cousin, cousins, sister, brother, friend, friends, neighbor, neighbors, teacher, coach, guests, company, visitors, babysitter, plumber, electrician, baby, dog, cat, puppy, johnsons, mr, mrs, ms, dr, back, over, half, first day, last day, everybody`);
+  const plan = list(`aim, aiming, shoot, shooting, settle, settling, settled, decide, decided, deciding, opt, opting, go with, stick, sticking, tell, let, see, try, trying, start, starting, begin, look, looking, figure, plan, planning, planned, hope, hoping, push, pencil, slot, room, space, spot, chance, turn it, call it, call that, agree, agreed, land, landed, commit, shoot, fit, squeeze, slide, slip, pop, stick, keep, have, do, get, give, allow, leave some, leave time, save, reserve, use, need, want, like, love, prefer, say, think, thinking, guess, add, put, schedule, insert, include, enter, drop in, throw in, toss in, make it, make that, make time, make room, find time, find room, set, set aside, know, note, remember, remind, imagine, consider, considering, assume, suppose, confirm, book, booked, count on, bank on, ready to add, time, here, there, now, next, okay, sure, maybe, someone, something, thing, things`);
+  return { nouns, actions, people, plan };
+})();
+
+</script>
+<script>
 /* THE BRAIN OF THE TALK BOX, without Claude (Dec 30). talk.js finds the times, lengths and days first and puts marks there: ⟦T0⟧ a time, ⟦R1⟧ from-to, ⟦U2⟧ until,
    ⟦D3⟧ a length, ⟦W4⟧ days, ⟦P5⟧ morning or evening. This file decides which words are an activity, and which time belongs to it.
    CM.core("and that will be") -> ""       only small words: this is never an activity
@@ -1907,15 +2300,15 @@ CM.plainTalk = words => {
   // Words that never make an activity by themselves
   const SMALL = new Set(`a an the this that that's these those it it's its i i'm i'll i'd we we're we'll we'd he he's he'll she she's she'll they they're they'll you you're you'll there there's here here's
     is are am was were be been being will would shall should can could may might must gonna going goes go do does doing did done have has having had get gets got start starts starting started begin begins beginning
-    finish finishes finishing finished end ends ending stop stops stopping run runs last lasts take takes taking need needs want wants like let let's lets put puts add adds make makes making create set schedule scheduled plan planned planning
+    finish finishes finishing finished end ends ending stop stops stopping runs last lasts take takes taking need needs want wants like let let's lets put puts add adds make makes making create set schedule scheduled plan planned planning
     and or but so then also just too as well of for to from at on in into onto by with until till between around about during before after while when where which who what whatever
     my our your his her their me us him them mine everyone everybody all both each every another other one two number first second third fourth fifth next last final new same
-    calendar schedule list slot slots spot block blocks box boxes activity activities event events thing things item items entry part time times hour hours minute minutes min mins day days today tomorrow tonight morning afternoon evening night week o'clock clock am pm
-    okay ok yes yeah yep no nope not don't oh um uh hmm well now right alright please thanks thank hey hi hello claude actually really maybe probably basically usually long much more some something anything nothing everything it'll that'll sure good great
+    calendar schedule list slot slots spot block box activity activities event events thing things item items entry part time times hour hours minute minutes min mins day days today tomorrow tonight morning afternoon evening night week o'clock clock am pm
+    okay ok yes yeah yep no nope not don't but oh um uh hmm well now right alright please thanks thank hey hi hello claude perfect awesome cool nice wonderful amazing sweet fantastic excellent lovely ideal help actually really maybe probably basically usually long much more some something anything nothing everything it'll that'll sure good great
     called named supposed able ready going-to wanna gotta start-off off up down out over again still only already`.split(/\s+/));
-  const small = t => { const w = t.toLowerCase().replace(/[^a-z0-9'\s-]/g, ' ').split(/\s+/).filter(Boolean); return w.every(x => SMALL.has(x) || /^\d+$/.test(x)); };
+  const small = t => { const w = t.toLowerCase().replace(/[^a-z0-9'\s-]/g, ' ').split(/\s+/).filter(Boolean); return w.every(x => SMALL.has(x) || /^(?:\d+|'s?|-)$/.test(x)); };
   // These are made of small words, and still are activities
-  const REAL = /^(?:(?:get|getting) (?:up|ready|going)|(?:leave|leaving|head|heading) (?:for|to) .+|day off|night out|time out|free time|(?:my |our )?(?:day|night|morning) out|go out|going out|time off|sleep in|(?:get|getting|come|coming|go|going|be|arrive) (?:back )?home(?: from .+)?)$/i;
+  const REAL = /^(?:calendar time|(?:cool|wind|calm|slow) down|warm up|put (?:them|it|everything|this|that) (?:away|back|out|together)|(?:get|getting) (?:up|ready|going)|(?:leave|leaving|head|heading) (?:for|to) .+|leave|arrive|be ready|be up|up|be out|day off|night out|time out|free time|(?:my |our )?(?:day|night|morning) out|go out|going out|time off|sleep in|(?:get|getting|come|coming|go|going|be|arrive) (?:back )?home(?: from .+)?)$/i;
   const CAL = '(?:calendar|schedule|plan|day|list|morning|afternoon|evening|week|routine)';
   const WHOSE = "(?:(?:the|my|our|this|a|an|his|her|their|new|daily|whole|next)\\s+)*";
   const INTRO = [
@@ -1934,80 +2327,163 @@ CM.plainTalk = words => {
     "(?:time\\s+)?(?:slots?|spot|block)(?:\\s+(?:(?:i|we)\\s+(?:want|need|have|will have|do|will do)|(?:i|we)(?:'d| would) like|put(?: in)?|is|will be|should be|for|add|has|do))?",
     "(?:that's |that is |it's |which is |and )?(?:followed by|next up(?: is| we have)?|up next(?: is)?)",
     // Talking to the calendar: "go ahead and", "is it possible to", "let me tell you", "change of plans"
-    "(?:go ahead(?: and)?|(?:is )?it(?:'s| is)? possible(?: to)?|(?:i'm|i am|i was|we're|we were)?\\s*thinking(?: (?:of|about|that|maybe))?|change of plans?|new plan|never ?mind|scratch that|let me (?:tell you|start over|start again|try again|see|think|say)(?: (?:about|that))?|i(?:'d| would) (?:say|like)|i (?:said|mean|meant|think|guess|hope)|make sure(?: that)?|remember(?: to| that)?|don't forget(?: to| about)?|remind (?:me|us)(?: to| about)?|how about|what about|try to|us to|(?:(?:i'm|i am|we're|we are|all)\\s+)*(?:done|finished)(?: (?:talking|now|with that))?$|(?:move|moving|go|going) on (?:to|with)|(?:following|after|before) (?:that|this)|continue with|switch to|finally|lastly)",
+    "(?:go ahead(?: and)?|(?:is )?it(?:'s| is)? possible(?: to)?|(?:i'm|i am|i was|we're|we were)?\\s*thinking(?: (?:of|about|that|maybe))?|change of plans?|new plan|never ?mind|scratch that|let me (?:tell you|start over|start again|try again|see|think|say)(?: (?:about|that))?|i(?:'d| would) (?:say|like)|i (?:said|mean|meant|think|guess|hope)|make sure(?: that)?|remember(?: to| that)?|don't forget(?: to| about)?|remind (?:me|us)(?: to| about)?|how about|what about|try to|us to|(?:let's |we'll |we )?do this|this|\\d+ (?:is|will be)|(?:i |we )?(?:almost |nearly |totally )?(?:forgot|forget)(?: about| to (?:say|add|mention))?|(?:one|two) (?:more|other|last) things?|(?:a |an )?(?:very |really )?(?:busy|full|long|big|fun|short|easy|light|packed) (?:schedule|day|morning|afternoon|evening|week)(?: with)?|(?:pick|get|start|go|come|be)(?:ing)? back (?:up |at it |to work )?(?:with|to|on|for)|back (?:at it |up )?(?:with|to(?= (?:math|science|reading|writing|homework)))|go for(?! an? )|(?:stick|pop|toss|drop|slide|work|sneak|fit|add|throw|squeeze|pencil)(?: in)?(?= (?:an?|some) .+ in$)|(?:(?:i|we)(?:'ve|'re|'m| have| are| am)? )?(?:planned|planning|booked|scheduled)(?: on| to have)?|(?:block|period|part|slot|step) (?:\\d+|one|two|three|four|five|six)(?: (?:is|will be|we have|for))?|(?:let's |let us |we'll |i'd )?say|(?:and )?(?:it )?(?:is|that's|it's) when|when(?= (?:we|i|the kids|he|she|they)\\b)|(?:can you |could you |please )*help (?:me|us)(?: to| with)?|(?:(?:i|we|he|she|they)(?:'d| would|'ve|'s| have| has)? )?(?:just |really |only )*(?:want|wanted|need|got)(?: to)?(?: (?:do|have))?|(?:(?:i|we)(?:'d| would) )?(?:love|like|be nice|be great|be good)(?: it)?(?: if (?:we|i|you) could)?(?: to)?(?: (?:do|have|add|put))?|(?:it (?:would|will) be |it'd be )?(?:great|nice|good|awesome|cool) (?:to|if (?:we|i) could)(?: (?:do|have))?|(?:be )?busy with|(?:and )?(?:finish|end|start|begin|open|close)(?:ing|s)?(?: off| up| out)? with|dedicate(?: (?:it|this|that))?(?: to)?|(?:first|second|third|last|next)(?: up)?,? (?:we|i|he|she|they)(?:'ll| will| do| have)*(?: (?:do|have))?|(?:(?:i'm|i am|we're|we are|all)\\s+)*(?:done|finished)(?: (?:talking|now|with that))?$|(?:move|moving|go|going) on (?:to|with)|(?:following|after|before) (?:that|this)|continue with|switch to|finally|lastly)",
     // "Give me a break", "leave an hour for homework", "use 8 to 9 for piano"
-    "(?:give|get|leave)(?: (?:me|us|them|him|her|some time|time))*(?: for)?(?= (?:an?|some|for)\\b|$)",
-    "(?:save|reserve|book|use|block|keep|spend|set aside|allow|allot|assign|pencil in|squeeze in|fit in|throw in|slot in|fill|(?:mark|write|type) (?:down|in)|insert|include|place|change|switch)(?: (?:me|us|them|him|her|it|off|out|down|in|up|time|some time))*(?: (?:for|on|with|as|to))?(?= (?:an?|the|some|for|on|my|our)\\b|$)",
-    "(?:for|on|which is|which will be|called|named)",
+    "(?:give|leave)(?: (?:me|us|them|him|her|some time|time))*(?: for)?(?= (?:an?|some|for)\\b|$)",
+    "(?:save|reserve|book|use|block|keep(?! the| my| our)|spend|set aside|allow|allot|assign|pencil in|squeeze in|fit in|throw in|slot in|fill|(?:mark|write|type) down|insert|include|place)(?: (?:me|us|them|him|her|it|off|out|down|in|up|time|some time))*(?: (?:for|on|with|as|to))?(?= (?:an?|the|some|for|on|my|our)\\b|$)",
+    "(?:(?:the|my|our)\\s+(?:day|morning)\\s+)?(?:kick|get|start|begin)(?:s|ing)?(?:\\s+(?:the|my|our)\\s+(?:day|morning|afternoon|evening|week)|\\s+things|\\s+it)?(?:\\s+(?:off|going|started))?\\s+with", "(?:the|my|our)\\s+(?:day|morning)\\s+kicks off", "kick(?:s|ing)? off",
+    "(?:sign|put|count|pencil|mark)\\s+(?:me|us|him|her|them)\\s+(?:up|down|in)\\s+for", "(?:this|next|all|every) (?:week|weekend|month)(?: (?:we|i|they|the kids)(?:'re|'ll|'ve)?)?(?: (?:have|do|need|want))?(?= \\S)", "(?:either way|anyway|anyways|in any case)", "(?:move|switch|transition|shift|jump)(?:ing)?(?: on| over| right)? (?:to|into)",
+    "(?:(?:the|my|our)\\s+)?(?:[a-z.]+\\s+)?(?:routine|agenda|to-?do list)(?:\\s+is)?:?(?=:?\\s+\\S)",
+    "(?:for|on|with|during|(?:let's |let us |do )?not forget(?: to| about)?|which is|which will be|called|named)",
     "(?:the |my |our )?(?:first|second|third|fourth|fifth|sixth|next|last) (?:class|period|subject|lesson|activity|thing|one|block)(?: (?:is|will be))?(?= \\S)",
     "(?:class|period|subject|activity) is", "(?:and )?it (?:all )?(?:starts?|begins?|ends?|finishes) (?:off )?with", "(?:starts|begins|ends|finishes) (?:off )?with",
   ].map(r => new RegExp('^(?:(?:and|so|okay|ok|then|well|now)\\s+)*' + r + '(?=\\s|$)', 'i'));
   // At the end: "piano that will be", "piano and it goes", "piano in the ... time slot"
   const TAIL = [
-    /\s+(?:and\s+)?(?:that|which|it|this)(?:'s|'ll| is| will| would| should| goes| starts| begins| takes| lasts| runs| ends| can| has to| needs to)*(?:\s+(?:be|is|start|begin|go|take|last|run|about|around|like|for|only|gonna|going|to|done|finish|end|over))*$/i,
+    /\s+(?:picks|will pick) (?:back )?up$/i, /\s+will run$/i, /(?<!\b(?:tuck|check|sleep|move|drop|turn|log|come|stay|sign|break))\s+in$/i,
+    /\s+(?:gets?|can|is|are|was|be|will|needs?)(?:\s+(?:be|is|to|go|scheduled|planned|booked|set|down|for))*$/i, /\s+(?:is |are )?(?:scheduled|planned|booked)(?: for)?$/i, /\s+(?:first|second|third|fourth|last|next)$/i,
+    /(?<!\b(?:write|talk|read|learn|think|sing) about)\s+(?:and\s+)?(?:that|which|it|this)(?:'s|'ll| is| will| would| should| goes| starts| begins| takes| lasts| runs| ends| can| has to| needs to)*(?:\s+(?:be|is|start|begin|go|take|last|run|about|around|like|for|only|gonna|going|to|done|finish|end|over))*$/i,
     /\s+(?:in|on|at|for|into|to)\s+(?:the|my|our|this|that|a|an)(?:\s+(?:time|slots?|spot|block|calendar|schedule|box|list))*$/i,
-    /\s+(?:and|or|but|so|then|the|an?|from|between|until|till|in|on|at|for|to|with|is|are|will be|be|by|of|that|which|it|takes?|lasts?|goes|starts?|ends?|also)$/i,
+    /(?<!\b(?:tuck|check|sleep|move|drop|turn|log|come|stay|sign|break))\s+(?:and|or|but|so|then|the|an?|from|between|until|till|in|on|at|for|to|with|is|are|will be|be|by|of|that|which|it|takes?|lasts?|goes|starts?|ends?|also)$/i,
   ];
+  const FRAME = new Set("i i'd i'll i'm i've we we'd we'll we're we've he he'd he'll he's she she'd she'll she's they they'd they'll they're they've you you'd you'll it it'd it'll it's that that'd that'll that's there there's who which what whatever if whether how because since but as normally usually always often typically generally regularly currently immediately directly afterwards afterward eventually meanwhile lastly finally obviously clearly unfortunately luckily hey hi hello alright almost forgot although though while unless was were am is are be been being will would could should can may might must shall hoping hope hopefully prefer preferably thinking thought think considering wondering wanting wanted want wants wish planning planned aiming intending trying expecting supposed probably maybe perhaps possibly definitely actually basically really just also still even then so anyway like literally honestly simply gonna wanna gotta us let's lets doing okay ok um uh well yeah yes".split(' '));
+  const ENDS = new Set("would could should will can may might must is are was were be been being good great nice fine perfect okay ok ideal best runs roughly approximately somewhere sometime fit fits probably maybe perhaps possibly hopefully preferably usually normally again also too instead anyway starts begins go goes got happens lasts takes exactly always often".split(' '));
+  // The activity inside words we never saw: "let's shoot for lunch" has "lunch" (words.js) after words of planning only
+  const any = l => l.slice().sort((a, b) => b.length - a.length).map(x => x.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('|');
+  const NOUN = new RegExp(`\\b(?:${any(CM.words.nouns)})\\b`, 'i'), KEEP = new RegExp(`\\b(?:${any([...CM.words.actions, ...CM.words.people])})\\b|\\w's\\b`, 'i');
+  const PLANS = new RegExp(`^(?:${any(CM.words.plan)})\\b`, 'i'), LINK = "(?:for|on|with|to|into|in|at|if|that|is|are|be|it|this|we|i|he|she|they|us|me|you|him|her|them|have|has|do|does|the|a|an|our|my|some|of|from|there|as|like|say|about|was|would|will|could)";
+  const PEOPLE = "(?:(?:the|my|our|both|all) )*(?:kids|everyone|everybody|boys|girls|children|son|daughter|them|him|her|us|me)";
+  const VERBISH = /^\s+(?:is|are|was|will|has|have|had|should|ought|comes?|falls?|lands?|sits?|happens?|happening|occurs?|goes|needs?|gets?|would|could|can|might|must|starts?|begins?|ends?|finishes|runs?|lasts?|takes?|resumes?|continues?|picks|kicks|set|due|first|next|last|later)\b/i;
+  const inside = t => {
+    const m = NOUN.exec(t); if (!m) return t;
+    if (!m.index) {                                                    // "recess is happening", "recess falls"
+      const after = t.slice(m[0].length);
+      return VERBISH.test(after) && !NOUN.test(after) && !KEEP.test(after.replace(/^\s+\w+/, '').replace(/\b(?:come|coming|go|going|run|running|take|taking|finish|stop)\b/gi, '')) ? m[0] : t;
+    }
+    const pre = t.slice(0, m.index);
+    if (new RegExp(`^(?:(?:give|get|let|have|send) )?${PEOPLE}\\s+(?:have\\s+|do\\s+)?(?:an?\\s+|some\\s+|their\\s+|the\\s+)?$`, 'i').test(pre)) return t.slice(m.index);
+    if (/\b(?:if|do|does|doing|have|having|is|it's|be|comes?)\s+(?:an?\s+|the\s+|some\s+)?$/i.test(pre) && !KEEP.test(pre.replace(/\bcomes?\b/gi, ''))) return t.slice(m.index);
+    if (/^(?:go )?(?:get|bring|take|drive|collect|fetch|pick|picking|drop|dropping) .*\bfrom\s+(?:the |their |his |her )?$/i.test(pre)) return t;                    // "get the kids from school"
+    // The planning word itself may also be an action ("call it lunch"): then it must be a whole planning phrase
+    const p = PLANS.exec(pre), rest = p ? pre.slice(p[0].length) : pre;
+    if (!p && !new RegExp(`^${LINK}\\b`, 'i').test(pre) && !/^\d+(?:st|nd|rd|th)\b/i.test(pre)) return t;
+    if (KEEP.test(rest) || /^(?:get|be|getting|being) (?:ready|dressed|to|there)\b/i.test(pre) || /^(?:set|setting) up\b/i.test(pre) || /^plan (?:the|a|our|my)\b/i.test(pre) || /^(?:give|get) (?!(?:me|us|them|him|her|it|an?|the|some|my|our)\b)[a-z]+ /i.test(pre)) return t;
+    const links = [...rest.matchAll(new RegExp(`\\b${LINK}\\s+`, 'gi'))], l = links.at(-1);
+    return ((l ? rest.slice(l.index + l[0].length) : rest) + t.slice(m.index)).trim();
+  };
+  CM.isNoun = t => { const m = NOUN.exec(t); return !!m && m.index === 0 && m[0].length === t.trim().length; };
   CM.core = text => {
     let t = String(text || '').replace(/[,\s]+/g, ' ').trim(), was;
+    if (/\u2063/.test(t)) return t.slice(t.indexOf('\u2063')).replace(/\s+(?:is|are|will be|starts?|goes|and|then|on|at|from|for)$/i, '');              // plain.js marked where a name starts: keep it whole
+    t = t.replace(/^(\S.*?)\s+(?:(?:right|straight|soon|shortly|directly|immediately|some time|a bit|a little(?: bit)?|a little while|a while)\s+)?(?:after(?:wards?)?|later(?: on)?|around|about|for (?:me|us|him|her|them|everyone))$/i, (all, x) => /^(?:look|run|chase)$/i.test(x) ? all : x).replace(/^(?:(?:and|then|we're|we are|i'm|they're|the kids are)\s+)*(?:going|heading|headed|off)\s+(?:over\s+|out\s+|down\s+)?to\s+(?:the|a|an)\s+(?=[a-z]+(?:\s[a-z]+)?$)/i, '');
+    if (/^(?:right |straight |soon |shortly )?(?:after(?:wards?)?|later|again|through(?:out)?|during|over|(?:the |my |our |this )?(?:[a-z]+ )?(?:plan|schedule|menu|agenda):?|(?:(?:very|really|super|pretty|so) )?(?:busy|packed|full|crazy|hectic|jam-packed|easy|light))$/i.test(t)) return '';
     if (REAL.test(t)) return t;
+    { const m = /^(?:(?:and|then|we|i|please|to|need|have|must|should)\s+)*(put\s+(?:(?:the|my|our|your|their|his|her)\s+)?\w+(?:\s\w+)?\s+(?:out|away|back|together))$/i.exec(t); if (m) return m[1]; }
     if (/^(?:(?:so|and|but|there's|there is|we have|i have|because|since) )*no (?:school|work|class|classes|homework|practice|camp|daycare)$/i.test(t)) return '';         // "no school today"
+    if (/^(?:.*\b)?(?:the )?rest(?: of (?:it|the day|them))?(?: later)?$/i.test(t) && /\b(?:fill|the rest|later)\b/i.test(t)) return '';
     if (/^(?:(?:and|then|so|when|once|after|we|i|he|she|they|we're|i'm|are|am|is|be|will|we'll|i'll|get|all) )*(?:done|finished|through) with\b/i.test(t)) return '';        // "we're done with math"
-    t = t.replace(/^(?:(?:the|my|our|both)\s+)*(?:kids?|children|boys|girls|son|daughter|family)\s+(?=(?:wakes?|gets?|eats?|goe?s?|have|has|do|does|plays?|reads?|takes?|brush|starts?|practices?|leaves?|comes?|cleans?|walks?)\b)/i, '').replace(/^(?:their|his|her|our|my)\s+/i, '').replace(/\s+(?:only|maybe|please|instead|too|as well|i think|i guess|or something)$/i, '');
-    { const me = t.replace(/^(?:(?:and|then|so|when|i|we|he|she|they|you|i'll|we'll|he'll|she'll|they'll|will|gonna|going to|have to|need to|want to)\s+)+/i, ''); if (REAL.test(me)) return me; }
+    if (/^(?:(?:a|the|our)\s+)?family (?:walk|read|practice|play)$/i.test(t)) return t.replace(/^(?:a|the|our)\s+/i, '');
+    t = t.replace(/^(?:(?:the|my|our|both|all|all of)\s+)*(?:kids?|children|boys|girls|son|daughter|(?<=\b(?:the|my|our)\s)family)\s+(?=(?:wakes?|gets?|eats?|goe?s?|have|has|do|does|plays?|reads?|takes?|brush|starts?|practices?|leaves?|comes?|cleans?|walks?)\b)/i, '').replace(/^(?:their|his|her|our|my)\s+/i, '').replace(/\s+(?:only|maybe|please|instead|too|as well|i think|i guess|or something)$/i, '');
+    { const me = t.replace(/^(?:(?:and|then|so|when|i|we|he|she|they|you|i'll|we'll|he'll|she'll|they'll|we've|i've|we're|i'm|do|will|must|should|can|gonna|going to|have to|has to|got to|gotta|need to|needs to|want to)\s+)+/i, ''); if (REAL.test(me)) return me; }
+    t = t.replace(/^(?:set|setting) up\s+(?!for\b)(?:(?:an?|the|our|my)\s+)?(?=\S)/i, (all, at, str) => { const r = str.slice(all.length); return CM.isNoun(r) || new RegExp(`(?:^|\\s)(?:${any(CM.words.nouns)})(?:$|\\s)`, 'i').test(r) ? '' : all; });
     do {
       was = t;
       for (const r of INTRO) t = t.replace(r, '').trim();
       for (const r of TAIL) { const n = (' ' + t).replace(r, '').trim(); if (n !== t && (n || small(t))) t = n; }
       if (!REAL.test(t) && small(t)) return '';
       t = CM.shortName(t).trim();
+      t = inside(t);
+      // Word by word: words of planning and hoping in front, and words like "would be good" at the end
+      for (let w; !REAL.test(t) && (w = /^([a-z']+)\s+(.+)$/i.exec(t)) && FRAME.has(w[1].toLowerCase()) && !/^(?:up|out|off|away|over|down)\b/i.test(w[2]);) t = w[2];
+      for (let w; (w = /^(.+?)\s+([a-z']+)$/i.exec(t)) && ENDS.has(w[2].toLowerCase());) t = w[1];
+      if (!new RegExp(`^(?:(?:my|our|the)\\s+)?(?:${any(CM.words.nouns)})\\s+(?:has|have|needs|gets)\\b`, 'i').test(t)) t = t.replace(/^(?:(?:my|our|the|his|her)\s+)?(?:(?:wife|husband|mom|mommy|mother|dad|daddy|father|son|daughter|brother|sister|baby|grandma|grandpa|boss|friend|kids|boys|girls)|[a-z]+)\s+(?:has|have|needs|gets(?! \w+ed\b))\s+(?:to\s+)?(?:an?\s+|the\s+|his\s+|her\s+|their\s+)?(?=\S)/i, '');
     } while (t !== was);
-    t = t.replace(/^(?:do\s+)?(?:their|his|her|our|my)\s+(?=\S)/i, '');
+    t = t.replace(/^:\s*/, '');
+    if (/^(?:can you |please )?(?:read|show|say|repeat|play|print|save|share|undo|clear)\b.*\b(?:it|that|this|them|back|me|everything|all)(?: to me| back| again)*$/i.test(t) || /^(?:make )?(?:it|this|that) (?:look|be|bigger|smaller|nice|pretty|colorful)\b/i.test(t)) return '';
+    if (/^(?:(?:change|fix|edit|add|move|delete|do|make|try|say)\s+)?(?:something|anything|things|stuff|it|this|that|else)(?:\s+else)?(?:\s+(?:do|did|can|should)\s+(?:we|i))?$/i.test(t)) return '';
+    if (/^(?:(?:very|really|super|pretty|so) )?(?:busy|packed|full|crazy|hectic|jam-packed|easy|light)$/i.test(t)) return '';
+    if (FRAME.has(t.toLowerCase()) || /^(?:(?:pick|get|start|go|come|be)(?:ing)? )?back(?: up| at it| to it)?$/i.test(t)) return '';
+    t = t.replace(/^(?:do\s+)?(?:their|his|her|our|my|another|one more|a second)\s+(?=\S)/i, '');
     return REAL.test(t) || !small(t) ? t : '';
   };
 
   // Two activities said without a pause: "wake up brush my teeth eat breakfast". Only when the words before are a whole activity we know.
   const MY = '(?:(?:my|our|the|their|his|her|some|a)\\s+)?', MEAL = '(?:breakfast|lunch|dinner|supper|brunch|snack)';
-  const KNOWN = `(?:wake up|get up|get dressed|get ready|get changed|make ${MY}bed|brush ${MY}(?:teeth|hair)|wash ${MY}(?:face|hands|hair|dishes)|(?:eat|have|make|cook) ${MY}${MEAL}|${MEAL}|homework|do ${MY}(?:homework|chores|dishes|laundry)|chores|(?:take |have )?${MY}(?:bath|shower|nap)|nap time|go to (?:school|bed|sleep|work|church|the park|the store|the library)|(?:go )?(?:swimming|hiking|biking|shopping)|piano(?: practice| lesson)?|violin(?: practice| lesson)?|guitar(?: practice| lesson)?|practice (?:piano|violin|guitar|soccer|math|reading|spelling)|math|reading|read(?: ${MY}books?)?|writing|spelling|science|art|music|drawing|soccer(?: practice| game)?|baseball(?: practice| game)?|basketball(?: practice| game)?|football(?: practice| game)?|ballet|dance(?: class)?|gymnastics|karate|tennis|chess|coding|play outside|play time|free time|quiet time|screen time|recess|bedtime|clean ${MY}room|walk ${MY}dog|feed ${MY}(?:dog|cat|fish|pets?)|pack ${MY}(?:bag|backpack|lunch)|watch (?:tv|a movie))`;
+  const KNOWN = `(?:wake up|get up|get dressed|get ready|get changed|make ${MY}bed|brush ${MY}(?:teeth|hair)|wash ${MY}(?:face|hands|hair|dishes)|(?:eat|have|make|cook) ${MY}${MEAL}|${MEAL}|homework|do ${MY}(?:homework|chores|dishes|laundry)|chores|(?:take |have )?${MY}(?:bath|shower|nap)|nap time|go to (?:school|bed|sleep|work|church|the park|the store|the library)|(?:go )?(?:swimming|hiking|biking|shopping)|piano(?: practice| lesson)?|violin(?: practice| lesson)?|guitar(?: practice| lesson)?|practice (?:piano|violin|guitar|soccer|math|reading|spelling)|math|reading|read(?: ${MY}books?)?|writing|spelling|science|art|music|drawing|soccer(?: practice| game)?|baseball(?: practice| game)?|basketball(?: practice| game)?|football(?: practice| game)?|ballet|dance(?: class)?|gymnastics|karate|tennis|chess|coding|play outside|play time|free time|quiet time|screen time|recess|bedtime|clean ${MY}room|bed|put on ${MY}(?:pajamas|shoes|clothes)|walk ${MY}dog|feed ${MY}(?:dog|cat|fish|pets?)|pack ${MY}(?:bag|backpack|lunch)|watch (?:tv|a movie))`;
   const PAIR = new RegExp(`^(${KNOWN})\\s+(?=(?:${KNOWN})(?:\\s|$))`, 'i'), NOT = /^(?:music|art|math|reading|science|dance|ballet|piano|violin|guitar|soccer|chess|karate|swimming)\s+(?:homework|lesson|class|practice|time|game|music)\b/i;
-  const apart = t => { const out = []; let m; while (!NOT.test(t) && (m = PAIR.exec(t))) { out.push(m[1]); t = t.slice(m[0].length); } out.push(t); return out; };
+  const UP = /^((?:wake|get) up|get dressed|sleep (?:in|late))\s+(?=[a-z])(?!(?:and|at|the|my|our|his|her|your|for|by|to|with|early|late|before|after|on|in|from|routine|time|alarm|call|everyone|everybody|kids?|\w+'s)\b)/i;
+  const apart = t => { const out = []; { const u = UP.exec(t); if (u) { out.push(u[1]); t = t.slice(u[0].length).replace(/^(?:have|do)\s+/i, ''); } } let m; while (!NOT.test(t) && (m = PAIR.exec(t))) { out.push(m[1]); t = t.slice(m[0].length); } out.push(t); return out; };
 
   const TILL = new RegExp(`\\b(?:until|till|til)\\s+(?=(?:it's |we have |we eat |we go to )?(?:${KNOWN})(?:\\s|$))`, 'gi');
   // "Breakfast 7 math 8 reading 9", "at 7 breakfast 8 math": a number between two activities we know is a time
   const BARE = new RegExp(`\\b(${KNOWN})\\s+(1[0-2]|[1-9])(?=\\s+(?:${KNOWN})(?:\\s|$)|\\s*$)`, 'gi');
-  CM.bareTimes = s => s.replace(BARE, '$1 at $2');
-  const ORDER = new RegExp(`(\\u27e7\\s*|,\\s*)(?:first|second|third|fourth|fifth|sixth)\\s+(?:(?:class|period|subject|activity)(?: is)?\\s+)?(?=(?:${KNOWN})\\b)`, 'gi');
+  // "Math, science and recess each for 30 minutes"
+  const WHAT = `(?:[a-z']+ )?(?:${any(CM.words.nouns)})(?: (?:lessons?|class|practice|time|game|appointment|club))?`, LAST = new RegExp(`^(\\s*(?:${WHAT})) (1[0-2]|[1-9])\\s*$`, 'i'), FIRST = new RegExp(`^\\s*(1[0-2]|[1-9]) ((?:${any(CM.words.nouns)})(?: (?:lessons?|class|practice|time|game|appointment|club))?)\\s*$`, 'i');
+  CM.bareTimes = s => s.replace(LAST, '$1 at $2').replace(FIRST, 'at $1 $2').replace(BARE, '$1 at $2').replace(/^(.*?)\s+(?:each\s+(?:for\s+)?((?:\d+|half an|an|one)[\s-]*(?:minutes?|hours?))|((?:for\s+)(?:\d+|half an|an|one)\s*(?:minutes?|hours?))\s+each)\s*$/i, (all, a, b, c) => { const long = b ? 'for ' + b : c, list = a.split(/\s*,\s*(?:and\s+)?|\s+and\s+/).flatMap(apart); return list.length > 1 ? list.map(x => `${x} ${long}`).join(', ') : all; });
+  const ORDER = new RegExp(`(\\u27e7\\s*|,\\s*)(?:first|second|third|fourth|fifth|sixth|last|next)\\s+(?:(?:class|period|subject|activity)(?: is)?\\s+)?(?=(?:${KNOWN})\\b)`, 'gi');
+  const HAS = new RegExp(`\\b(?:${KNOWN})\\b`, 'i');
+  const WHOLE = new RegExp(`^(?:${KNOWN})$`, 'i');
   CM.events = (sentence, marks, before = null) => {
     sentence = sentence.replace(ORDER, '$1');
     sentence = sentence.replace(/\b(arts|show|mac|hide|track|peanut butter|rock|cut|song|bed|meet)\s+and\s+(?=(?:crafts?|tell|cheese|seek|field|jelly|roll|paste|dance|breakfast|greet)\b)/gi, '$1 \u2060a\u2060nd ');
     sentence = sentence.replace(/\b(outside|out|home|upstairs|downstairs|inside)\s+and\s+(?=(?:play|rest|relax|read|eat|run|ride)\b)/gi, '$1 \u2060a\u2060nd ').replace(TILL, ', ');                               // "free time until lunch at 12"
     // 1. The sentence as a list: marks, pauses (hard: comma, then; soft: and) and activities. Small words disappear.
     const list = [];
-    for (const bit of sentence.split(/(\u27e6\w+\u27e7|,|\b(?:and\s+)?then\b|\bafter that\b|\band\b|&|\bplus\b)/i)) {
-      if (bit === undefined || !bit.trim()) continue;
+    // A question or a command to the page, with no time and no activity we know: nothing to add
+    if (/^\s*(?:what time (?:is|are|does|do)|when(?:'s| is| are| does| do))\b/i.test(sentence) && !/\u27e6[TR]/.test(sentence) || /^\s*(?:wait|hold on|hang on|one (?:sec|second|moment)|here (?:goes|we go)|let me think|never ?mind)(?:[\s,]*(?:hold on|hang on|a (?:sec|second|minute|moment)|please))*\s*$/i.test(sentence)) return { events: [], rest: null };
+    if (!/\u27e6/.test(sentence) && /^\s*(?:(?:can|could|would|will|do|does|is|are) (?:you|i|we|it|this|that|there)|what|why|how|when|where|who|which|make (?:it|this|that|them)|change|fix|undo|show|open|close|print|save|share|go back|let me|i (?:want|need|would like|'d like) to (?:see|change|know|start|stop|edit|print|make|try|fix))\b/i.test(sentence) && !HAS.test(sentence)) return { events: [], rest: null };
+    const bits = sentence.split(/(\u27e6\w+\u27e7|,|\b(?:and\s+)?then\b|\b(?:(?:right|immediately|directly|straight|soon|shortly) )?after(?:wards?| that| this)\b|\bbut\b|\bso\b(?! (?:that|much|many|far|we can|i can|they can|he can|she can|you can)\b)|\bmeanwhile\b|\blater on\b|\bas well as\b|\b(?:and |that's |which is )?followed by\b|\band\b|&|\bplus\b)/i).filter(b => b !== undefined && b.trim());
+    for (const [n, bit] of bits.entries()) {
+      if (/^(?:\w+ )?(?:leave|give|spend)$/i.test(bit.trim()) && /^\s*\u27e6D/.test(bits[n + 1] || '')) continue;                      // "leave an hour for homework"
       const m = /^\u27e6(\w)(\d+)\u27e7$/.exec(bit.trim());
       if (m) { const last = list.at(-1); list.push({ k: m[1], v: marks[+m[2]], ending: last?.k === 'small' && /\b(?:finish\w*|ends?|ending|stops?|done|until|till|over)\b(?:\s+(?:it|at|by|around|with it))*\s*$/i.test(last.words) }); continue; }
       if (/^(?:and|&|plus)$/i.test(bit.trim())) { list.push({ k: 'and' }); continue; }
-      if (/^(?:,|(?:and\s+)?then|after that)$/i.test(bit.trim())) { list.push({ k: 'stop' }); continue; }
-      const joins = !/^\s*after[- ](?:school|care)\s+(?:club|care|program|snack|activit|class|practice)/i.test(bit) && /^\s*(?:with|in|at|before|after|for|to|by|of|on|about)\b/i.test(bit), core = CM.core(joins ? bit.replace(/^\s*(?:with|in|at|before|after|for|to|by|of|on|about)\s+/i, '') : bit);
+      if (/^(?:,|(?:and\s+)?then|(?:(?:right|immediately|directly|straight|soon|shortly) )?after(?:wards?| that| this)|but|so|meanwhile|later on|as well as|(?:and |that's |which is )?followed by)$/i.test(bit.trim())) { list.push({ k: 'stop' }); continue; }
+      const joins = !/^\s*after[- ](?:school|care)\s+(?:club|care|program|snack|activit|class|practice)/i.test(bit) && /^\s*(?:with|in|at|before|after|for|to|by|of|on|about)\b/i.test(bit);
+      let core = CM.core(joins ? bit.replace(/^\s*(?:with|in|at|before|after|for|to|by|of|on|about)\s+/i, '') : bit);
       // "Breakfast at 7, we'll finish breakfast at 7:30": that is the end of breakfast, not a new activity
+      // "The recital's at 6"
+      if (/^\s*\u27e6[TRWS]/.test(bits[n + 1] || '')) core = core.replace(/^(?!.*\b(?:to|at|from|by|near|for)\s+(?:\S+\s+)?\S+$)(.*\w)'s$/i, '$1');
       const over = /\b(?:finish|end|stop|complete)(?:ing|es|s)?\s+(?:with\s+)?(.+)$/i.exec(bit.trim()), same = x => String(x || '').toLowerCase().replace(/^(?:eat|have|do|the|my|our)\s+/, '');
       const known = [...list].reverse().find(x => x.k === 'A') || (before?.title ? before : null);
       if (over && known && same(CM.core(over[1])) === same(known.title)) { if (list.at(-1)?.k === 'stop' || list.at(-1)?.k === 'and') list.pop(); list.push({ k: 'small', words: 'finish' }); continue; }
+      // "Recess at 9 would be perfect", "go to the pool at 1 if it's sunny": words about the plan, after its time
+      if (/^\s*\u27e6/.test(bits[n - 1] || '') && list.some(x => x.k === 'A') && !/\u27e6/.test(bits.slice(n + 1).join('')) && (/^\s*(?:if|(?:and )?that's|(?:and )?that is|because|cause|since|unless|in case|so that)\b/i.test(bit) || /^\s*(?:(?:would|should|will|could|is|are|sounds?|works?|seems?|looks?|be|for|to|me|us|you|everyone|just|really|probably)\s*)+(?:fine|good|great|perfect|okay|ok|best|better|ideal|nice|possible|work|enough|doable|right|easy|easier|too (?:early|late))?(?: (?:for|to|with) (?:me|us|you|them|everyone))?\s*$/i.test(bit))) { list.push({ k: 'small', words: '' }); continue; }
       if (!core) { list.push({ k: 'small', words: bit }); continue; }
       apart(core).forEach((title, i) => { if (i) list.push({ k: 'stop' }); list.push({ k: 'A', title, joins: i ? '' : joins && bit.trim(), of: /^\s*(?:of|for)\b/i.test(bit) }); });
     }
+    // "and get there by 11:30" is not the same activity again; "and again at 6" is
+    list.forEach((x, i) => { if (x.k === 'small' && x.words && !/^[\s,]*(?:(?:and|again|also|then|at|on|from|by|around|about|another|a|one|too|once|more|the|for|to|in|next|other|same|time|that's|it's|is|which|that|it|will|be|goes|runs|lasts|we|i|have|do|finish\w*|ends?|ending|stops?|done|until|till|over|start\w*)[\s,]*)*$/i.test(x.words) && list[i + 1]) list[i + 1].other = true; });
     const all = list.filter(x => x.k !== 'small'), events = [];
+    // "Monday, Wednesday and Friday" is one list of days
+    for (let i = 0; i < all.length; i++) while (all[i].k === 'W') {
+      let j = i + 1; while (all[j] && (all[j].k === 'and' || all[j].k === 'stop')) j++;
+      if (j === i + 1 || all[j]?.k !== 'W') break;
+      let b = i - 1, timed = false; while (b >= 0 && all[b].k !== 'A') { if ('TR'.includes(all[b].k)) timed = true; if (all[b].k === 'stop') { b = -1; break; } b--; }
+      const after = all[j + 1]?.k || '-';
+      if (b >= 0 && (after === 'A' || timed && 'TR'.includes(after)) || after === 'A' && 'TR'.includes(all[i - 1]?.k || '-') && b < 0 && i > 1) break;
+      const each = all[i].v.some(d => d.every);
+      all[i] = { ...all[i], v: all[i].v.concat(each ? all[j].v.map(d => d.dow != null && !d.next && !d.nth ? { ...d, every: true } : d) : all[j].v) }; all.splice(i + 1, j - i);
+    }
     // Is there an activity right after place i, before another time or a pause?
-    const next = i => { for (let j = i + 1; j < all.length; j++) { const k = all[j].k; if (k === 'A') return !all[j].joins || all[j].of || /^(?:with)\b/i.test(all[j].joins); if (k === 'W' || k === 'P' || k === 'stop' || k === 'and') continue; if (k === 'D' || k === 'U') continue; return false; } return false; };
+    const next = i => { for (let j = i + 1; j < all.length; j++) { const k = all[j].k; if (k === 'A') return !all[j].joins || all[j].of || /^(?:with)\b/i.test(all[j].joins) && 'TR'.includes(all[j + 1]?.k || '-'); if (k === 'W' || k === 'S' || k === 'P' || k === 'stop' || k === 'and') continue; if (k === 'D' || k === 'U') continue; return false; } return false; };
     const close = i => all[i - 1]?.k === 'stop' || all[i - 1]?.k === 'and';                 // a pause right before place i
     let cur = before || {}, days = null;
+    // The same activity once more, at another time or on another day
+    const more = () => { const was = cur; events.push(was); cur = { title: was.title, first: 'A', days: was.days, scope: was.scope, ap: null, copied: true }; };
+    // Is the next activity the owner of the day or time at place i? "and on Tuesday from 9 to 10 math". Not in "basketball Monday 5 Wednesday 5 soccer Friday 6"
+    const owner = i => { for (let j = i + 1; j < all.length; j++) { const k = all[j].k; if (k === 'A') return !(cur.first === 'A' && !close(i) && 'TRWS'.includes(all[j + 1]?.k || '-')) && (!all[j].joins || !!all[j].of); if (k === 'stop' || k === 'and') return false; } return false; };
+    const timeAfter = i => { for (let j = i + 1; j < all.length; j++) { if ('TR'.includes(all[j].k)) return true; if (all[j].k === 'A' || all[j].k === 'stop') return false; } return false; };
     const fresh = () => { if (cur.title) events.push(cur); cur = {}; };
     all.forEach((x, i) => {
       const paused = close(i);
       if (x.k === 'A') {
-        if (cur.title && x.joins && !paused && !(x.of && all[i - 1]?.k === 'D' && cur.t && all[i - 2]?.k !== 'A')) { cur.title += ' ' + x.joins; return; }        // "piano at 4 with Mom"
-        if (cur.title && all[i - 1]?.k === 'and' && !cur.t && !cur.dur && !cur.end) { cur.title += ' and ' + x.title; return; }                              // "mac and cheese"
+        const when = /^(?:before|after)\b/i.test(x.joins || '');
+        if (when && !cur.title && !cur.t && all[i + 1]?.k === 'stop') return;                                                      // "After breakfast, homework"
+        if (cur.title && cur.t && /^with\b/i.test(x.joins || '') && 'TR'.includes(all[i + 1]?.k || '-')) { const days = cur.days, scope = cur.scope; fresh(); cur = { title: x.title, first: 'A', ...(days ? { days } : {}), ...(scope ? { scope } : {}) }; return; }     // "work from 9 to 5 with a lunch break at 12"
+        if (cur.title && x.joins && !paused && !(when && cur.t && 'TR'.includes(all[i + 1]?.k || '-')) && !(x.of && all[i - 1]?.k === 'D' && cur.t && all[i - 2]?.k !== 'A')) { cur.title += ' ' + x.joins; return; }        // "piano at 4 with Mom"
+        if (cur.title && all[i - 1]?.k === 'and' && !cur.t && !cur.dur && !cur.end && !['W', 'S', 'P'].includes(all[i - 2]?.k) && all[i - 2]?.k !== 'stop' && !(WHOLE.test(cur.title) && WHOLE.test(x.title) && !'TRD'.includes(all[i + 1]?.k || '-'))) { cur.title += ' and ' + x.title; return; }                              // "mac and cheese"
+        if (cur.title && cur.timeFirst && cur.end && all[i - 1]?.k === 'and' && i === all.length - 1) { cur.title += ' and ' + x.title; return; }
         // "8 to 9 breakfast and getting ready 9 to 10 piano"
         if (cur.title && cur.timeFirst && all[i - 1]?.k === 'and' && 'TR'.includes(all[i + 1]?.k || '-') && next(i + 1)) { cur.title += ' and ' + x.title; return; }
         if (cur.title) fresh();
@@ -2015,24 +2491,41 @@ CM.plainTalk = words => {
         cur.title = x.title; cur.first ||= cur.days ? 'W' : 'A';
       } else if (x.k === 'T' || x.k === 'R') {
         const t = x.k === 'R' ? x.v.a : x.v, end = x.k === 'R' ? x.v.b : null;
-        if (x.ending && cur.t && x.k === 'T') { cur.end ||= t; return; }                                                                                          // "and we finish at 9"
-        if (cur.title && (cur.t || paused) && next(i)) fresh();                                                                                                   // "... at 9 math"
+        if (x.ending && cur.t && x.k === 'T') { cur.end ||= t; return; }
+        if (cur.title && cur.t && !next(i) && paused && x.other) return;
+        if (cur.title && cur.t && !next(i) && paused && !cur.end === !end) { if (owner(i)) fresh(); else more(); }                               // "medicine at 8 and at 6"                                                                                          // "and we finish at 9"
+        const theirs = (() => { let p = false, a = false; for (let j = i + 1; j < all.length; j++) { const k = all[j].k; if (k === 'stop' || k === 'and') { if (a) return false; p = true; } else if (k === 'A') { if (!p || a) return false; a = true; } else if ('TR'.includes(k)) return a; } return false; })();   // "leave early, at 1, and on Thursday a party at 3"
+        if (cur.title && (cur.t || paused && !(theirs && !cur.dur && !cur.end && all[i - 1].k === 'stop')) && next(i)) fresh();                                                                                                   // "... at 9 math"
         else if (cur.title && cur.t && x.k === 'T' && !paused) return;
         if (!cur.t || x.k === 'R' || !cur.title) { cur.t = t; if (end) cur.end = end; }
       } else if (x.k === 'U') { cur.end ||= x.v; }
       else if (x.k === 'D') {
-        const nextOne = all[i + 1]?.k === 'A' && (cur.dur || paused || all[i + 1].of);
+        const nextOne = all[i + 1]?.k === 'A' && (cur.dur || cur.end || paused || all[i + 1].of);
         if (cur.title && nextOne) fresh();
         if (!cur.dur) cur.dur = x.v;
-      } else if (x.k === 'P') { if (cur.title && next(i)) fresh(); cur.ap = x.v; }
-      else if (x.k === 'W') {
-        if (cur.title && cur.t && next(i) && (paused || all[i + 1]?.k !== 'A') || cur.title && paused && next(i)) fresh();
-        cur.days = (cur.days || []).concat(x.v); if (!cur.title) cur.first = 'W';
+      } else if (x.k === 'P') { if (cur.title && next(i) && (paused || cur.apFirst)) fresh(); if (!cur.title) cur.apFirst = true; cur.ap = x.v; }
+      else if (x.k === 'S') {                                                                    // how far the plan goes: "next week", "until January 20"
+        if (cur.title && cur.t && next(i) && (paused || !['A', 'stop', 'and', 'W'].includes(all[i + 1]?.k)) || cur.title && paused && next(i)) fresh();
+        else if (cur.title && cur.t && !next(i) && timeAfter(i) && owner(i)) fresh();
+        if (cur.title && !cur.scope && paused && !next(i)) cur.foot = true;
+        cur.scope = Object.assign({}, cur.scope, x.v); if (!cur.title) cur.head = true;
+      } else if (x.k === 'W') {
+        if (cur.title && cur.t && next(i) && (paused || !['A', 'stop', 'and', 'S'].includes(all[i + 1]?.k)) || cur.title && paused && next(i)) fresh();
+        else if (cur.title && cur.t && !next(i) && timeAfter(i) && owner(i)) fresh();
+        else if (cur.title && cur.t && cur.days && !next(i) && timeAfter(i)) { more(); cur.days = null; }                       // "basketball Monday at 5, Saturday at 10"
+        if (cur.title && cur.t && cur.days && !cur.copied && !paused && all[i + 1]?.k === 'A') { fresh(); cur.days = null; }                           // "Monday math at 9 Tuesday reading at 10"
+        if (cur.title && cur.first === 'W' && cur.days && !x.v.some(q => q.not) && !cur.days.some(q => q.a) && x.v.every(q => q.dom || q.month != null || q.dow != null)) { cur.lead ||= cur.days; cur.days = null; }
+        if (cur.copied && !x.v.every(q => q.not)) { cur.days = null; cur.copied = false; }
+        const each = d => d?.some(q => q.all), only = x.v.every(q => q.not);
+        if (cur.days && each(x.v) && !each(cur.days)) return;                                                                                                          // "games on Saturdays, all month"
+        if (cur.title && cur.first === 'W' && cur.days && !only) cur.lead ||= cur.days;
+        cur.days = (each(cur.days) && !only ? [] : cur.days || []).concat(x.v); if (!cur.title) cur.first = 'W';
       }
       cur.last = x.k === 'and' || x.k === 'stop' ? cur.last : x.k;
     });
-    for (const e of [...events, cur]) if (e.title) e.title = e.title.replace(/\u2060/g, '');
-    return { events: cur.title ? [...events, cur] : events, rest: cur.title ? null : Object.keys(cur).some(k => ['t', 'end', 'dur', 'days', 'ap'].includes(k)) ? cur : null };
+    CM.shortName.whole = new Set();
+    for (const e of [...events, cur]) if (e.title) { const keep = e.title.includes('\u2063'); e.title = e.title.replace(/[\u2060\u2063]/g, ''); if (keep) CM.shortName.whole.add(e.title.trim().toLowerCase()); }
+    return { events: cur.title ? [...events, cur] : events, rest: cur.title ? null : Object.keys(cur).some(k => ['t', 'end', 'dur', 'days', 'ap', 'scope'].includes(k)) ? cur : null };
   };
 }
 
@@ -2290,8 +2783,8 @@ const parseTalk = (() => {
   const DOW = { sunday:0, monday:1, tuesday:2, wednesday:3, thursday:4, friday:5, saturday:6 };
   const SHORT = { mon:1, tue:2, tues:2, wed:3, weds:3, thu:4, thur:4, thurs:4, fri:5, sat:6, sun:0 };
   const MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
-  const AM_WORDS = /\b(wake|waking|get up|breakfast|morning|brunch|get dressed|catch the bus|school starts?)\b/i;
-  const PM_WORDS = /\b(dinner|supper|bed ?time|(?<!make |make the |make my |make our |makes? your )bed|movie|bath|shower|pajamas|pjs|night|evening|after ?noon|after school|sleep)\b/i;
+  const AM_WORDS = /\b(wakes?|waking|gets? up|breakfast|morning|brunch|get dressed|catch the bus|alarm|chickens|eggs|rooster|cows|school starts?)\b/i;
+  const PM_WORDS = /\b(lights out|dinner|supper|bed ?time|(?<!make |make the |make my |make our |makes? your )bed|movie|bath|shower|pajamas|pjs|night|asleep|tuck|sunset|stars|stargazing|evening|after ?noon|after school|sleep|ice cream|dessert|date night|game night|book club|scouts|out to eat|eat out|we eat|cake|dessert|restaurant|concert|fireworks|recital)\b/i;
 
   function wordsToNum(s) {
     const w = s.toLowerCase().split(/[\s-]+/).filter(x => x !== 'oh');
@@ -2312,9 +2805,15 @@ const parseTalk = (() => {
     if (t.ap === 'p') return pm;
     if (t.h > 12 || (t.h === 0)) return t.h * 60 + t.m;
     if (AM_WORDS.test(title) && t.h >= 4 && t.h !== 12) return am;
+    if (t.h >= 9 && t.h <= 11 && !/\b(?:bed ?time|bed|sleep|asleep|night|lights out|stars|stargazing|fireworks|midnight|pajamas|pjs|movie)\b/i.test(title.replace(/\bgame night\b/i, '')) && !(prev != null && prev >= 1020)) return am;
     if (/\b(?:shower|bath)\b/i.test(title) && prev != null && prev < 600 && am >= prev && am - prev <= 90) return am;       // a shower right after waking up
-    if (PM_WORDS.test(title)) return pm;
-    if (/\bhomework\b/i.test(title) && (prev == null || am < prev)) return pm;
+    if (prev != null && prev <= 720 && am < prev && prev - am <= 60 && t.h > 4) return am;     // "before school at 8, feed the dog at 7:30"
+    if (/\bbaths?\b/i.test(title) && t.h >= 9 && t.h < 12) return am;
+    if (t.h >= 5 && t.h <= 8 && /\b(?:concert|recital|show(?! and)|wedding|party|play date|sleepover)\b/i.test(title)) return pm;
+    if (prev != null && prev >= 1080 && t.h >= 6 && t.h <= 9 && /\b(?:brush|teeth|story|stories|read|pajamas|wash|pray|snack|medicine)\b/i.test(title)) return pm;
+    if (prev != null && prev < 720 && am < prev && t.h >= 5 && /\b(?:leave|be ready|get ready|pack|drive|head out)\b/i.test(title)) return am;
+    if (PM_WORDS.test(title) || t.h >= 5 && t.h <= 7 && /\b(?:dance|party|pta|games?|bowling|karaoke|match(?:es)?|plays?(?! with| outside|time| date)|musical|opera|theater|tickets|get(?:s|ting)? home|date|basketball|volleyball|hockey|softball|baseball|football|wrestling|fencing|(?:small|support|study|youth) group|club|bible study|rehearsal|sleepover|choir)\b/i.test(title) && !(prev != null && prev < 480)) return pm;
+    if (/\bhomework\b/i.test(title) && (prev == null ? t.h === 7 : am < prev)) return pm;
     if (prev != null && am >= prev && am - prev <= 120) return am;            // up early: "yoga at 6 am, coffee at 6:30"
     const usual = t.h >= 7 && t.h < 12 ? am : pm;
     if (prev != null && usual < prev && pm >= prev) return pm;
@@ -2326,14 +2825,27 @@ const parseTalk = (() => {
     const put = (kind, v) => ` \u27e6${kind}${toks.push(v) - 1}\u27e7 `;
     let s = ' ' + String(CM.plainTalk?.(String(input || '').replace(/\s+(?:on|in|to|into|onto)\s+(?:the|my|our)\s+(?:calendar|schedule)\b/gi, ' ')) || input || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, '-').replace(/[\u27e6\u27e7]/g, '') + ' ';
 
+    s = s.replace(/\|/g, ' ').replace(/\b(?:once|when|as soon as|after)\s+it(?:'s| is| hits| gets to| strikes| turns)\s+(?=\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b)/gi, 'at ').replace(/\bon the way(?: home| back| there)?\s+(?=(?:pick|stop|get|grab|drop|swing)\b)/gi, ', then ')
+      .replace(/\beach\s+(day|morning|afternoon|evening|night|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b/gi, 'every $1').replace(/\b(?:nightly|every\s+(?:single\s+)?night)\b/gi, 'every day in the evening').replace(/\b(mrs?|ms|dr|st)\./gi, '$1').replace(/(^|\n)\s*[*\u2022\u00b7+]\s+/g, '$1').replace(/@\s*(?=\d)/g, ' at ').replace(/\b(\d{1,2})\s+([0-5]\d)(?=\s*[ap]\.?m\b)/gi, '$1:$2');
+    // "Somewhere between", "no later than", "at approximately": only the time counts
+    s = s.replace(/\b(?:at |by |from )?(?:no (?:later|earlier) than|not (?:later|earlier) than|(?:right |just )?(?:before|after)(?= \d)|approximately|roughly|somewhere(?: around| near| at)?|sometime(?: around| at| after| before)?|probably(?: at| around)?|maybe(?: at| around)|right around|close to|exactly(?: at)?|starting from)\s+(?=(?:from |between |at |around )?\d)/gi, (all, o, str) => /^(?:from|between|at|around)\b/i.test(str.slice(o + all.length)) ? ' ' : /\bfrom /i.test(all) ? ' from ' : ' at ');
+    // "8 pancakes 10 park 12 lunch" and "pancakes 8 park 10 lunch 12": nothing but numbers and activities
+    s = s.replace(/^\s*((?:on\s+|every\s+)?(?:(?:sun|mon|tues|wednes|thurs|fri|satur)days?|today|tomorrow|weekdays|weekends))\s*:\s*((?:\d{1,2}(?::\d\d)? [a-z' ]+(?:,|$)\s*){2,})$/i, (_, d, l) => ' ' + d + ', ' + l.replace(/(^|,\s*)(?=\d)/g, '$1at '));
+    { let t = s.trim(); const words = t.replace(/\bnoon\b/gi, '12').replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi, w => wordsToNum(w)); if ((words.match(/\d+/g) || []).length > 2 && !/\b(?:at|number|from|by)\b|\d (?:to|and|or|of|minutes?|hours?|more|times|o'?clock)\b/i.test(words)) t = words;
+      const only = /^(?:\d{1,2}(?::\d\d)? [a-z' ]+){2,}$|^(?:[a-z' ]+ \d{1,2}(?::\d\d)? ?){2,}$/i, n = (t.match(/\d+(?::\d+)?/g) || []).map(x => { const [h, m] = x.split(':'); return +h + (+m || 0) / 60; }); if (only.test(t) && !/\b(?:at|from|until|till|by|between|around|starts?|ends?)\b/i.test(t) && n.every((x, i) => x >= 1 && x < 13 && (!i || x > n[i - 1] || (n[i - 1] > 6 && x < 7))) && !/\d (?:to|and|or|of|minutes?|hours?|more|times)\b/i.test(t)) s = ' ' + t.replace(/\b(\d{1,2}(?::\d\d)?)(?![\d:])/g, 'at $1') + ' '; }
     s = CM.bareTimes(s.replace(/(\d|o'clock|[ap]\.?m\.?)\s*(?:ish|sharp|exactly|on the dot|or so)\b/gi, '$1'));
 
-    s = s.replace(/\bthrough\s+(?=\d)/gi, 'to ').replace(/\b((?:sun|mon|tues|wednes|thurs|fri|satur)day|tomorrow|today)\s+(morning|afternoon|evening)\b/gi, '$1 in the $2');
-    if (/\b(?:put|add|schedule|set|plan)\b/i.test(s)) s = s.replace(/\bfor\s+(\d{1,2}(?::\d\d)?)(?=\s*(?:$|,|\.|and\b|then\b))/gi, 'at $1');
+    s = s.replace(/\bthrough\s+(?=\d)/gi, 'to ').replace(/\b((?:sun|mon|tues|wednes|thurs|fri|satur)day|tomorrow|today),?(\s+the\s+\d{1,2}(?:st|nd|rd|th)\b)?\s+(morning|afternoon|evening|night)s?\b/gi, (_, d, th, p) => `${d}${th || ''} in the ${/night/i.test(p) ? 'evening' : p}`);
+    if (/\b(?:put|add|schedul\w*|set|plan(?:ned|ning)?|change|move)\b/i.test(s)) s = s.replace(/(?<!\d\s*(?:[ap]\.?m\.?)?\s*)\b(?:for|to)\s+(\d{1,2}(?::\d\d)?)(?=\s*(?:$|,|\.|and\b|then\b))/gi, 'at $1');
+    s = s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(fifteen|twenty(?:[\s-]five)?|thirty(?:[\s-]five)?|forty(?:[\s-]five)?|fifty(?:[\s-]five)?)\b(?!\s*(?:minutes?|hours?|pages?|dollars?))(?<!\b(?:at|from|to|until|till|by|around|about|for|past|between|and) \1 \2)/gi, (all, h, m) => ' at ' + wordsToNum(h) + ':' + wordsToNum(m.replace('-', ' ')));
+    s = CM.days.mark(s, put);                                             // dates.js: weeks, months and dates
+
     // Spoken numbers, only where a time or length can be.
     s = s.replace(new RegExp(`\\b(at|from|to|until|till|by|around|about|for|past|between|and|-)(\\s+)(${NUMS})`, 'gi'), (_, p, sp, n) => p + sp + wordsToNum(n));
     s = s.replace(new RegExp(`\\b(${NUMS})(?=[\\s-]*(?:minutes?|mins?|hours?|hrs?|a\\.?m\\b|p\\.?m\\b|o'?clock|to\\s+\\d|in the (?:morning|afternoon|evening)))`, 'gi'), (_, n) => wordsToNum(n));
     s = s.replace(/\ba\.\s?m\b\.?/gi, 'am').replace(/\bp\.\s?m\b\.?/gi, 'pm');
+
+    s = s.replace(/\b(?:is|are|=)\s+(\d{1,2}(?::\d\d)?)(?=\s*(?:$|[,.;]|and\b|then\b|but\b))/gi, 'at $1');
 
     // How long
     const D = m => put('D', m);
@@ -2361,7 +2873,7 @@ const parseTalk = (() => {
       if (!/quarter/i.test(q)) return all;
       return `${+h === 1 ? 12 : h - 1}:45`;
     });
-    s = s.replace(/\b(?:at\s+)?(?:12\s+)?noon\b/gi, 'at 12 pm').replace(/\b(?:at\s+)?(?:12\s+)?midnight\b/gi, 'at 12 am');
+    s = s.replace(/\b(to|until|till|and|-)\s*(?:12\s+)?noon\b/gi, (all, w) => /and/i.test(w) ? all : w + ' 12 pm').replace(/\b(?:at\s+)?(?:12\s+)?noon\b/gi, 'at 12 pm').replace(/\b(?:at\s+)?(?:12\s+)?midnight\b/gi, 'at 12 am');
     s = s.replace(new RegExp(`\\b(?:(from|between|at)\\s+)?${CLOCK}\\s*(?:-|to|until|till|and)\\s*${CLOCK}`, 'gi'), (all, lead, ...g) => {
       const a = clock(...g.slice(0, 6)), b = clock(...g.slice(6, 12));
       const joinedByAnd = /\sand\s/i.test(all);
@@ -2384,44 +2896,62 @@ const parseTalk = (() => {
     s = s.replace(/\bevery\s+(morning|afternoon|evening|night)\b/gi, (_, p) => W([{ all: true }]) + put('P', /morning/i.test(p) ? 'a' : 'p'));
     s = s.replace(/\b(?:on\s+|every\s+)?(?:weekdays?|school\s+days?)\b/gi, () => W([1, 2, 3, 4, 5].map(dow => ({ dow, every: true }))));
     s = s.replace(/\b(?:on\s+)?(?:the\s+|every\s+)?weekends?\b/gi, () => W([6, 0].map(dow => ({ dow, every: true }))));
-    s = s.replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+(?:through|thru|to|-)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi, (_, a, b) => {
-      const out = []; for (let d = DOW[a.toLowerCase()]; ; d = (d + 1) % 7) { out.push({ dow: d }); if (d === DOW[b.toLowerCase()]) break; } return W(out); });
+    s = s.replace(/\b(?:from\s+)?(next\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\s*(?:through|thru|to|till?|until|-)\s*(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi, (_, nx, a, b) => {
+      const out = []; for (let d = DOW[a.toLowerCase()]; ; d = (d + 1) % 7) { out.push({ dow: d, run: true, ...(nx ? { next: true } : {}) }); if (d === DOW[b.toLowerCase()]) break; } return W(out); });
     s = s.replace(/\b(?:on\s+)?(?:(every|each|next|this)\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)(s?)\b/gi, (_, q, d, pl) =>
       W([{ dow: DOW[d.toLowerCase()], ...(pl || /every|each/i.test(q || '') ? { every: true } : {}), ...(/next/i.test(q || '') ? { next: true } : {}) }]));
-    s = s.replace(/\b(on\s+|every\s+)?(mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)\b\.?/gi, (all, q, d) =>
+    s = s.replace(/\b(on\s+|every\s+)?(mon|tues?|weds?|thu(?:rs?)?|fri|sat|sun)\b(?:\.(?=\s+\d|\s*[,:]|\s+(?:at|from|and|to)\b))?/gi, (all, q, d) =>
       /^(sat|sun)$/i.test(d) && !q ? all : W([{ dow: SHORT[d.toLowerCase()], ...(/every/i.test(q || '') ? { every: true } : {}) }]));
     s = s.replace(/\bthe\s+day\s+after\s+tomorrow\b/gi, () => W([{ rel: 2 }])).replace(/\btomorrow\b/gi, () => W([{ rel: 1 }]));
-    s = s.replace(/\btoday\b/gi, () => W([{ rel: 0 }])).replace(/\btonight\b/gi, () => W([{ rel: 0 }]) + put('P', 'p'));
+    s = s.replace(/\b(?:later\s+)?this\s+(morning|afternoon|evening)\b/gi, (_, p) => W([{ rel: 0 }]) + put('P', /morn/i.test(p) ? 'a' : 'p')).replace(/\btoday\b/gi, () => W([{ rel: 0 }])).replace(/\btonight\b/gi, () => W([{ rel: 0 }]) + put('P', 'p'));
     s = s.replace(new RegExp(`\\b(?:on\\s+)?(${MONTHS.join('|')})\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b`, 'gi'), (all, m, d) =>
       +d >= 1 && +d <= 31 ? W([{ month: MONTHS.indexOf(m.toLowerCase()), day: +d }]) : all);
     s = s.replace(/\bon\s+the\s+(\d{1,2})(?:st|nd|rd|th)\b/gi, (all, d) => +d >= 1 && +d <= 31 ? W([{ dom: +d }]) : all);
 
     s = s.replace(/\b(?:in|during)\s+the\s+(morning|afternoon|evening)\b/gi, (_, p) => put('P', /morning/i.test(p) ? 'a' : /evening/i.test(p) ? 'e' : 'p'));
 
+    s = s.replace(/(\u27e6W\d+\u27e7)\s*:/g, '$1 ');
     // Which words are an activity, and which time belongs to it: CM.events in brain.js
     const raw = [];
     let sticky = null, lead = null, loose = null;
-    s.split(/[.!?;\n]+/).forEach((sent, si) => {
+    // How far the plan goes (S marks): "next week ..., the week after ...". At the start of a part it counts for that part and the next ones; in the middle, for its own part too
+    let scope = null; const EVERY = days => days?.length && days.every(d => d.every || d.all || d.dom || d.nth || d.other || d.not || d.weekend);
+    const parts = s.split(/[.!?;\n]+/).filter(x => x.trim());
+    parts.forEach((sent, si) => {
       const { events, rest } = CM.events(sent, toks, lead); lead = null;
       for (const e of events) {
-        const title = clean(e.title) || e.title, p = { si, days: e.days || null, t: e.t || null, end: e.end || null, dur: e.dur || null, ap: e.ap === 'e' ? 'p' : e.ap || null, part: e.ap, title, last: e.last };
-        if (p.days && e.first === 'W') sticky = p.days; else if (!p.days && sticky) p.days = sticky;
+        const title = !/^put .* (?:out|away|back|together)$/i.test(e.title) && clean(e.title) || e.title, p = { si, days: e.days || null, scope: e.scope || (e.days && (scope?.until || scope?.start || scope?.weeks || scope?.days) ? null : scope), t: e.t || null, end: e.end || null, dur: e.dur || null, ap: e.ap === 'e' ? 'p' : e.ap || null, part: e.ap, title, last: e.last };
+        if (e.scope && e.head) scope = e.scope;
+        // "Swimming on Mondays and choir on Fridays this month": said at the end, it counts for both
+        else if (e.scope && (e.foot || e.scope.month || e.scope.week || e.scope.named != null)) for (const q of raw) if (!q.scope && (e.foot || q.si === si) && (!q.days || EVERY(q.days) || e.scope.week)) q.scope = e.scope;
+        if (p.days?.some(d => d.plus)) p.days = CM.days.after(raw.at(-1)?.days, 1);
+        if (sticky && p.days?.length === 1 && p.days[0].all && !sticky.some(d => d.all || d.every) && si === raw.at(-1)?.si) p.days = sticky;               // "January 11 to 15, exams at 8 each morning"
+        if (p.days && e.first === 'W') sticky = e.lead || p.days; else if (!p.days && sticky) p.days = sticky;
         const m = !p.t && /^(.*[a-z].*?)\s+(\d{1,2})$/i.exec(title);       // "breakfast 8"
         if (m && +m[2] >= 1 && +m[2] <= 12 && !/\b(chapter|level|grade|page|number|part|unit|lesson|room|book|step|worksheet|and|times)$/i.test(m[1])) { p.title = m[1]; p.t = { h: +m[2], m: 0, ap: null }; }
         raw.push(p);
       }
       const prev = raw.at(-1);
       if (!rest) return;
+      if (rest.scope) { if (raw.length && si === parts.length - 1) raw.forEach(q => { q.scope ||= rest.scope; }); scope = rest.scope; if (!rest.t && !rest.dur && !rest.days) return; }
       if (!events.length && prev && !prev.t && rest.t) { prev.t = rest.t; prev.end ||= rest.end; prev.dur ||= rest.dur; }       // "Piano. From 8 to 9."
       else if (!events.length && prev && !prev.dur && rest.dur && !rest.t) prev.dur = rest.dur;
       else if (rest.days && !rest.t && !rest.dur && !rest.end) { if (events.length && !prev.days) prev.days = rest.days; else sticky = rest.days; }
       else lead = rest;
     });
 
+    // "Pack at 6 and leave at 7 in the morning"
+    for (let i = raw.length - 1; i > 0; i--) { const a = raw[i - 1], b = raw[i]; if (a.si === b.si && a.t && b.t && b.ap === 'a' && !a.ap && !a.t.ap && !b.t.ap && a.t.h <= b.t.h && (!a.days || a.days === b.days)) a.ap = 'a'; }
     // "Homework at 3 and soccer at 5 tomorrow" means both are tomorrow.
     for (let i = raw.length - 1; i > 0; i--)
       if (raw[i].days && !raw[i - 1].days && raw[i].si === raw[i - 1].si && !raw.slice(0, i).some(r => r.si === raw[i].si && r.days)) raw[i - 1].days = raw[i].days;
 
+    // "Swim on Monday, art on Tuesday, all at 4"
+    { const m = /\b(?:all|both|each|everything)\s+(?:of\s+(?:them|those|it)\s+)?(?:(?:are|is|start|starts|starting)\s+)?(?:at\s+|from\s+)?\u27e6([TR])(\d+)\u27e7/i.exec(s), v = m && toks[+m[2]]; if (m) for (const r of raw) if (!r.t) { r.t = m[1] === 'R' ? v.a : v; if (m[1] === 'R') r.end = v.b; } }
+    // "Garbage day is every Thursday, put the bins out at 7"
+    for (let i = 1; i < raw.length; i++) if (!raw[i].days && raw[i].t && raw[i].si === raw[i - 1].si && raw[i - 1].days && !raw[i - 1].t) raw[i].days = raw[i - 1].days;
+    // "Church at 10 on Sunday and brunch at 11:30"
+    for (let i = 1; i < raw.length; i++) if (!raw[i].days && raw[i].si === raw[i - 1].si && raw[i - 1].days) { raw[i].days = raw[i - 1].days; raw[i].scope ||= raw[i - 1].scope; }
     let prevStart = null, prevEnd = null, prevKey = null;
     const items = raw.map(r => {
       const key = JSON.stringify(r.days);
@@ -2443,24 +2973,26 @@ const parseTalk = (() => {
         dur = ((e - start) % 1440 + 1440) % 1440 || null;
       }
       if (dur != null) dur = Math.min(Math.max(dur, 5), 1440);
+      if (start == null && r.end) prevEnd = resolve(r.end, '', prevStart);        // "lessons till noon, then lunch"
       if (start != null) { start %= 1440; prevStart = start; prevEnd = start + (dur || 30); if (prevEnd >= 1440) prevEnd = null; }
       const short = CM.shortName?.(r.title) || r.title;                 // plain.js
-      return { title: short.charAt(0).toUpperCase() + short.slice(1), start, dur, days: r.days };
+      return { title: short.charAt(0).toUpperCase() + short.slice(1), start, dur, days: r.days, ...(r.scope ? { scope: r.scope } : {}) };
     });
     return { items };
   }
 
   function clean(t) {
     t = t.replace(/\u0001/g, ' ').replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (CM.shortName?.whole?.has(t.toLowerCase())) return t.charAt(0).toUpperCase() + t.slice(1);
     let old;
     do {
       old = t;
       t = t.replace(/^(?:and|then|also|so|um+|uh+|ok|okay|hey|hi|please|can you|could you|next(?! week| month| to\b)|first(?! grade| day| base| period| aid| lunch)|finally|lastly)\b[\s:-]*/i, '')
-        .replace(/^(?:add|put|make(?!\s+(?:an?|some)\b)|schedule|set up)\s+(?=\S)(?!(?:up|on|away)\b)(?!(?:my |the |your |a )?(?:bed|lunch|dinner|breakfast|cookies|a mess|crafts?|art|lego)\b)(?:in\s+)?/i, '')
+        .replace(/^(?:add|put(?!\s+(?:\S+\s+){1,3}(?:out|away|back|together)$)|make(?=\s+(?:piano|math|reading|homework|soccer|school|science|art|music|swimming|recess|violin|dentist|nap)\b)|schedule|set up(?=\s+an?\b))\s+(?=\S)(?!(?:up|on|away)\b)(?!(?:my |the |your |a |some )?(?:bed|lunch|dinner|breakfast|cookies|pancakes?|waffles|pizza|cupcakes|muffins|bread|soup|tacos|sandwich(?:es)?|smoothies?|slime|cards?|bracelets|popcorn|dessert|snacks?|coffee|tea|a mess|crafts?|art|lego)\b)(?:in\s+)?/i, '')
         .replace(/^(?:(?:i|we|he|she|they)(?:'ll| will)?|there(?:'s| is| are))\s+(?:(?:want|need|have|has|wants|needs|get|gets|would like)\s+)?(?:to\s+)?/i, '')
         .replace(/^[A-Z][a-z]+\s+(?:has|needs|wants)\s+(?:to\s+)?(?=\S)/, '')
         .replace(/^(?:have|has|is|are|do|does|a|an|the|to|on|at|in|for|of|-|:)\s+(?=\S)/i, '')
-        .replace(/\s+(?:and|then|is|on|at|in|for|from|with|to|please|-|:|every|of)$/i, '')
+        .replace(/(?<!\b(?:sleep|come|check|tuck))\s+(?:and|then|is|on|at|in|for|from|with|to|please|-|:|every|of)$/i, '')
         .replace(/^[\s\-:]+|[\s\-:]+$/g, '');
     } while (t !== old);
     if (/^(?:and|then|also|so|is|are|on|at|in|for|from|to|the|a|an|um+|uh+|ok|okay|please|every|it|do|i|we|of|add|put|make)$/i.test(t)) return '';
@@ -2473,30 +3005,7 @@ const parseTalk = (() => {
 
 /* Turns the days someone said into real dates.
    ctx: { today: Date, dates: [Date...] the days on screen, chosen: [Date...] used when no day was said } */
-function talkDates(days, ctx) {
-  const at = (y, m, d) => new Date(y, m, d);
-  const plus = (d, n) => at(d.getFullYear(), d.getMonth(), d.getDate() + n);
-  if (!days || !days.length) return ctx.chosen.slice();
-  const out = new Map(), add = d => out.set(d.toDateString(), d);
-  const t = ctx.today, from = ctx.dates[0];
-  const week = ctx.dates.length >= 7 ? ctx.dates : Array.from({ length: 7 }, (_, i) => plus(from, i - from.getDay()));
-  for (const d of days) {
-    if (d.all) week.forEach(add);
-    else if (d.rel != null) add(plus(t, d.rel));
-    else if (d.every) week.filter(x => x.getDay() === d.dow).forEach(add);
-    else if (d.next) add(plus(t, ((d.dow - t.getDay() + 7) % 7) || 7));
-    else if (d.dow != null) {
-      const hits = week.filter(x => x.getDay() === d.dow);
-      add(hits.find(x => x >= at(t.getFullYear(), t.getMonth(), t.getDate())) || hits[0]);
-    } else if (d.dom) { const mid = ctx.dates[ctx.dates.length >> 1], x = at(mid.getFullYear(), mid.getMonth(), d.dom); if (x.getDate() === d.dom) add(x); }
-    else {
-      let x = at(from.getFullYear(), d.month, d.day);
-      if ((x - from) / 864e5 < -180) x = at(from.getFullYear() + 1, d.month, d.day);
-      if (x.getDate() === d.day) add(x);
-    }
-  }
-  return [...out.values()].sort((a, b) => a - b);
-}
+const talkDates = (days, ctx, scope = null) => CM.days.real(days, scope, ctx);        // dates.js
 
   // ---------- Asking Claude ----------
   // Claude reads the calendar and what the person said, then answers with
@@ -2970,7 +3479,7 @@ ${words}`;
   CM.readPlan = words => {
     const { items: [it, ...more] } = parseTalk(words);
     if (!it?.title) return null;
-    const dates = it.days?.length ? toKeys(talkDates(it.days, { today: D.parse(D.today()), dates: daysOnScreen().map(D.parse), chosen: [] })) : [];
+    const dates = it.days?.length || it.scope ? toKeys(talkDates(it.days, { today: D.parse(D.today()), dates: daysOnScreen().map(D.parse), chosen: [] }, it.scope)) : [];
     return { title: it.title.slice(0, 200), start: it.start ?? null, length: it.dur ? Math.min(it.dur, 1439) : 0, dates: dates.sort(), more: more.length > 0 };
   };
 
@@ -3100,7 +3609,7 @@ ${words}`;
     const list = [];
     let next = 540, wasAway = false;
     for (const it of items) {
-      const dates = toKeys(talkDates(it.days, ctx)), length = Math.min(it.dur || 30, 1439);
+      const dates = toKeys(talkDates(it.days, ctx, it.scope)), length = Math.min(it.dur || 30, 1439);
       if (!dates.length) continue;
       const away = isAway(it.title) && !noTravel(text.value);
       if (away && list.length && !wasAway) next += EXTRA;  // time to get there
