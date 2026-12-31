@@ -924,6 +924,8 @@ button.use-time.use-time,dialog button.use-time.use-time{min-height:40px;margin:
 .show-ice{inset:0;z-index:4;background:radial-gradient(circle at 30% 20%,#ffffff99,#0000 40%),linear-gradient(135deg,#bff0ffcc,#5fc4ffcc 50%,#d9f6ffcc)}
 .show-shard{z-index:4;background:linear-gradient(135deg,#f2fcffee,#7fd4ffdd 55%,#d9f6ffee)}
 .show-slime{left:-6%;right:-6%;top:0;bottom:-20%;z-index:3}.show-slime svg{display:block;width:100%;height:100%;filter:drop-shadow(0 -8px 0 #1a1240)}.show-slime path{fill:#7ee02ae0;stroke:#dcff9a;stroke-width:8;vector-effect:non-scaling-stroke}
+.resting :is(#home-wall,#home-stickers,#home-bubbles),.resting :is(#home-wall,#home-stickers,#home-bubbles,.home-art) *{animation-play-state:paused!important}
+.show-power p.boom{align-items:center;gap:10px;margin:8px 0 0;font-size:16px}.show-power p.boom u{flex:1;height:14px}
 
 </style>
 <style>
@@ -1784,6 +1786,29 @@ window.CM = {};
 </script>
 <!-- One script per feature. Each thread edits only its own. -->
 <script>
+/* WHAT A MICROPHONE WRITES (Dec 30): small letters, no commas, no dots. CM.spoken(words, names) -> clearer words, before the talk box decides if it is
+   a question, a change or a new activity. names: the activities that are on the calendar. */
+CM.spoken = (words, names = []) => {
+  let s = ' ' + String(words || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim() + ' ';
+  const known = t => { const q = t.toLowerCase().replace(/\b(?:my|the|our|a|an)\b/g, ' ').replace(/\s+/g, ' ').trim(); return !!q && names.some(n => n.toLowerCase() === q || ` ${n.toLowerCase()} `.includes(` ${q} `)); };
+  const LEAD = "(?:^|[,.!?;]|\\b(?:and|but|so|then|okay|ok|actually|oh|no|wait|well|yeah|um|hey|now)\\b)";
+  s = s.replace(/^\s*(?:(?:okay|ok|so|um+|uh+|well|actually|hey|oh|yeah|yes|alright|all right|wait|claude|no(?! more\b))\b[\s,]*)+(?=\S)/i, ' ');
+  // "What I'm gonna do first is piano" is not a question. A time or a day in the middle stays.
+  s = s.replace(/(^|[,.!?;]|\b(?:and|then|so|but)\b)\s*what(?:ever)?\s+(?:i|we|he|she|they|you|my \w+)(?:'\w+)?\b((?:(?!\b(?:is|and)\b)[^,.!?;])*?)\s+(?:is|will be)\s+(?:to\s+|that\s+|gonna be\s+|going to be\s+|do(?:ing)?\s+)*(?=[a-z])/gi, (_, lead, mid) => { const t = mid.match(/\b(?:(?:at|around|from)\s+\d[\d:]*(?:\s*[ap]\.?m\b)?|(?:on\s+)?(?:sun|mon|tues|wednes|thurs|fri|satur)day|today|tomorrow|tonight|for\s+(?:\d+|an?|half an)\s+(?:minutes?|hours?))/gi); return `${lead ? lead + (/\w/.test(lead) ? '' : ' then') : ''} ${t ? t.join(' ') + ' ' : ''}`; });
+  // "I need you to add piano", "I've got piano", "I got piano"
+  s = s.replace(/\bi(?:'d| would)? (?:need|want|like) you to\s+/gi, '').replace(/\b(i|we)(?:'ve| have)? got (?!to\b|it\b|up\b|home\b|dressed\b|ready\b|there\b|back\b)/gi, '$1 have ');
+  // "I don't want to do soccer anymore", "I don't have soccer today", "no more soccer", "soccer is canceled"  ->  delete it
+  const END = "(?=\\s*(?:$|[,.!?;]|\\b(?:and|but|so|because|cause|i)\\b))";
+  s = s.replace(new RegExp(`(${LEAD})\\s*(?:(?:i|we)(?:'m| am|'re| are) not (?:doing|going to do|gonna do|having|going to have|gonna have|going to|gonna)|(?:i|we) (?:don't|do not|can't|cannot|won't|will not)(?! (?:know|wait|think|care|remember|feel|mind|understand)\\b)(?: (?:want|need|have|like|wanna))?(?: to)?(?: (?:do|have|go to|play))?|no more|there(?:'s| is) no(?: more)?)\\s+((?:(?!\\b(?:and|but|so|because|cause|i)\\b)[^,.!?;])+?)(?:\\s+(?:any\\s?more|any longer|now))?${END}`, 'gi'), (all, lead, what) => `${lead} delete ${what} `);
+  s = s.replace(new RegExp(`(${LEAD})\\s*((?:[\\w']+\\s+){1,4}?)(?:is|was|got|has been)\\s+(?:cancell?ed|over|not happening)${END}`, 'gi'), (all, lead, what) => known(what) || /cancell?ed/i.test(all) ? `${lead} delete ${what} ` : all);
+  // "Soccer should be at 4", "soccer is at 4 now": it moves when it is on the calendar, and it is new when it isn't
+  s = s.replace(new RegExp(`(${LEAD})\\s*((?:[\\w']+\\s+){1,4}?)(is|starts|begins|happens|should be|should start|needs to be|has to be|is supposed to be|is going to be|will be)\\s+(?:now\\s+)?(at|from)\\s+(?=\\d|noon|midnight|one\\b|two\\b|three\\b|four\\b|five\\b|six\\b|seven\\b|eight\\b|nine\\b|ten\\b|eleven\\b|twelve\\b|half\\b)`, 'gi'), (all, lead, what, how, at) => /\b(?:what|when|which|i|we)\b/i.test(what) ? all : known(what) ? `${lead} move ${what}to ` : `${lead} ${what}${at} `);
+  // "piano 6 to 7"
+  s = s.replace(/([a-z])\s+(\d{1,2}(?::\d\d)?)\s*(?:to|until|till|-)\s*(?=\d)/gi, (all, a, h, i, whole) => /\b(?:from|at|by|level|chapter|page|pages|grade|move|change)$/i.test(whole.slice(0, i + 1)) ? all : `${a} from ${h} to `);
+  // "When I get home I'm gonna do piano": the part before is not an activity, but a time in it counts
+  s = s.replace(/\b(?:when|whenever|once|as soon as)\s+(?:i|we)\b((?:(?!\b(?:i|we|i'm|i'll|we're|we'll|let's|and)\b)[^,.!?;])*)[,\s]+(?=(?:i|we|i'm|i'll|we're|we'll|let's)\b)/gi, (_, mid) => { const t = /\bat\s+\d[\d:]*(?:\s*[ap]\.?m\b)?/i.exec(mid); return t ? `${t[0]} ` : ''; });
+  return s.replace(/\s+/g, ' ').trim();
+};
 /* HOW PEOPLE REALLY TALK (the maker's idea): takes the extra words out before parseTalk (talk.js) looks for activities.
    CM.plainTalk("Okay, so what I'm gonna do first is piano, and then I wanna do my homework")  ->  "piano, then homework"
    It only takes words out and marks where a new activity starts. Times, days and lengths stay. */
@@ -2906,7 +2931,8 @@ ${words}`;
         jobs.push({ do: 'change', ids: ids(w.days ? f.slice(0, 1) : f), ...set });
       }],
       [/^(?:when|what time)\s+(?:is|are|does|do i have)\s+(.+?)(?:\s+start)?$/i, (_, s) => { const f = find(s); if (!f.length) return missing(s); says.push(f.slice(0, 4).map(a => `${a.title} is on ${D.format(a.date, { weekday: 'long', month: 'long', day: 'numeric' })} at ${D.time(a.start)}, for ${a.length} minutes.`).join(' ')); }],
-      [/^(?:what|which|do i|am i|is there|tell me)\b(.*)$/i, (_, s) => { const day = when(s).days?.[0] || (CM.views.view === 'day' ? CM.views.date : D.today()), list = CM.store.activitiesOn(day).filter(a => !a.example), name = D.format(day, { weekday: 'long', month: 'long', day: 'numeric' }); says.push(list.length ? `On ${name}: ${list.slice(0, 12).map(a => `${a.title} at ${D.time(a.start)}`).join(', ')}.` : `There is nothing on ${name} yet.`); }],
+      [/^(?:what|which|do i|am i|is there|tell me)\b(.*)$/i, (_, s) => { if (/^what(?:ever)?\s+(?:i|we|he|she|they|you|my)\b.*?\s(?:is|are|will be)\s+(?:to\s+)?\S/i.test(_)) return false;       // "What I'm gonna do first is piano" is not a question
+        const day = when(s).days?.[0] || (CM.views.view === 'day' ? CM.views.date : D.today()), list = CM.store.activitiesOn(day).filter(a => !a.example), name = D.format(day, { weekday: 'long', month: 'long', day: 'numeric' }); says.push(list.length ? `On ${name}: ${list.slice(0, 12).map(a => `${a.title} at ${D.time(a.start)}`).join(', ')}.` : `There is nothing on ${name} yet.`); }],
     ];
     const split = new RegExp(`(?:,\\s*)?\\b(?:and\\s+then|then|and|,)\\s+(?=${VERB}\\b)|,\\s*(?=${VERB}\\b)`, 'i');
     // The complicated wishes first, like "Plan a fun Saturday" (planner.js)
@@ -2923,6 +2949,7 @@ ${words}`;
   function build() {
     if (/\b(put|add|need|want|include|where|make)\b[^\d]*\btravel\b/i.test(text.value) && !noTravel(text.value) && !/\d|longer|shorter|earlier|later/.test(text.value)) return travelForAll();
     let before = '';
+    text.value = CM.spoken(text.value, CM.store.calendar().activities.filter(a => !a.example).map(a => a.title));       // plain.js
     const mine = own(text.value);
     if (mine.jobs.length || mine.says.length || mine.sorry.length) {
       const did = mine.jobs.length ? doJobs(mine.jobs, { names: mine.names, kid: mine.kid, words: '', said: text.value }) : { ok: 0, bad: 0 };
