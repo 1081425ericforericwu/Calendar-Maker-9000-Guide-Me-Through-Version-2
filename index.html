@@ -1807,7 +1807,39 @@ CM.spoken = (words, names = []) => {
   s = s.replace(/([a-z])\s+(\d{1,2}(?::\d\d)?)\s*(?:to|until|till|-)\s*(?=\d)/gi, (all, a, h, i, whole) => /\b(?:from|at|by|level|chapter|page|pages|grade|move|change)$/i.test(whole.slice(0, i + 1)) ? all : `${a} from ${h} to `);
   // "When I get home I'm gonna do piano": the part before is not an activity, but a time in it counts
   s = s.replace(/\b(?:when|whenever|once|as soon as)\s+(?:i|we)\b((?:(?!\b(?:i|we|i'm|i'll|we're|we'll|let's|and)\b)[^,.!?;])*)[,\s]+(?=(?:i|we|i'm|i'll|we're|we'll|let's)\b)/gi, (_, mid) => { const t = /\bat\s+\d[\d:]*(?:\s*[ap]\.?m\b)?/i.exec(mid); return t ? `${t[0]} ` : ''; });
+  // "start homework at 4 and finish at 5"  ->  "at 4 until 5"
+  s = s.replace(/(\bat\s+\d[\d:]*(?:\s*[ap]\.?m\b\.?)?)[\s,]+(?:and\s+)?(?:then\s+)?(?:(?:i|we|it|they)(?:'ll| will)?\s+)?(?:finish(?:es)?|ends?|stops?|be done|be finished|is done|goes until|go until)\s+(?:it\s+|with it\s+)?(?:at|by|around)?\s*(?=\d)/gi, '$1 until ');
+  // "after breakfast we'll do piano"
+  s = s.replace(/(^|[\s,.])(?:(?:and|but)\s+)?(?:then\s+)?(?:right\s+)?after\s+(?!that\b|this\b|it\b|i\b|we\b|i'm\b)(?:(?:the|my|our)\s+)?[a-z]+(?:\s+[a-z]+)?[\s,]+(?=(?:i|we|i'm|i'll|we're|we'll|let's)\b)/gi, '$1, then ');
   return s.replace(/\s+/g, ' ').trim();
+};
+/* ONLY THE ACTIVITY (Dec 30): the name of a box is what you do, not the sentence. CM.shortName("Start breakfast") -> "breakfast",
+   "My son has breakfast" -> "breakfast", "Put breakfast on the calendar" -> "breakfast". It peels words off the front and the back until nothing more comes off,
+   and never leaves an empty name. "Set the table", "Put away toys" and "Quiet time" stay as they are. */
+CM.shortName = title => {
+  const WHO = "(?:i|we|he|she|they|you|it|there|everyone|everybody|(?:(?:the|my|our|both)\\s+)*(?:kids?|children|son|daughter|boys?|girls?|family|mom|dad|sister|brother|whole family)|me and (?:my )?\\w+)";
+  const AUX = "(?:'ll|'re|'m|'s|'d|\\s+(?:will|would|should|shall|can|could|must|might|may|am|are|is|was|be|need to|needs to|have to|has to|want to|wants to|wanna|gotta|get to|like to|plan to|usually|always|normally|often|also|just|then|first|all|gonna|going to(?!\\s+(?:the|my|a|school|bed|sleep|church|camp|grandma)\\b)))";
+  const DOES = "(?:start(?:s|ing)?(?: off)?(?: with)?|begin(?:s|ning)?(?: with)?|have|has|having|do|does|doing|be|being|eat(?:s|ing)?(?=\\s+(?:breakfast|lunch|dinner|snack)\\b))";
+  const FRONT = [
+    `(?:and|then|so|also|okay|ok|well|now|please|just|maybe|usually|always|normally|probably)\\s+(?=\\S)`,
+    `(?:let's|lets|let us|please|can (?:you|we|i)|could (?:you|we|i)|remind (?:me|us) (?:to|about|of)|remember to|don't forget (?:to|about)?|make sure (?:to|we|i)|make time for|time (?:for|to))\\s+`,
+    `${WHO}${AUX}+\\s+`, `${WHO}\\s+(?=${DOES}\\s)`, `(?:will|would|should|gonna|going to(?!\\s+(?:the|my|a|school|bed|sleep|church|camp|grandma)\\b)|want to|need to|have to|wanna|be)\\s+`,
+    `(?:start(?:ing)?(?: off)?(?: with)?|begin(?:ning)?(?: with)?|have|has|having)\\s+(?!over\\b|up\\b|fun\\b)`,
+    `(?:add(?:ing)?|insert|enter|schedul(?:e|ing))\\s+(?:in\\s+)?`, `put(?:ting)?\\s+(?:in\\s+|down\\s+)?(?!(?:away|on|up|out|back|together|my|the|all)\\b)`, `set(?:ting)?\\s+(?!(?:the|up|an?|out|my)\\b)`, `(?:create|plan(?:ning)?)\\s+(?!(?:the|an?|my|our|for|art|what)\\b)`,
+    `(?:an?\\s+)?(?:new\\s+)?(?:activity|event|thing|box)\\s+(?:called|named|for)\\s+`, `(?:in\\s+)?(?:the\\s+)?(?:morning|afternoon|evening)\\s+(?=${WHO}\\b)`,
+  ].map(r => new RegExp('^' + r, 'i'));
+  const BACK = [
+    /\s+(?:(?:in|on|to|into|onto|for)\s+)(?:the|my|our|this|his|her|their)\s+(?:calendar|schedule|list|plan)$/i,
+    /\s+(?:(?:will|would|should|is|are|has to|have to|needs? to|must|can)\s+)+(?:(?:gonna|going to|supposed to|be|start|begin|happen|go|take place)\s*)*$/i, /\s+(?:'ll be|starts?|starting|begins?|beginning|goes|happens?|is|are|will|at|on|for|from|please|activity|event)$/i,
+  ];
+  let t = String(title || '').trim(), was;
+  do {
+    was = t;
+    for (const r of [...FRONT, ...BACK]) { const n = t.replace(r, '').trim(); if (n && !/^(?:the|my|our|an?|to|with|at|on|for|and)$/i.test(n)) t = n; }
+    t = t.replace(/^((?:breakfast|lunch|dinner|snack|homework|nap|bath|piano|math|reading|soccer))\s+time$/i, '$1');
+  } while (t !== was);
+  if (t !== String(title || '').trim()) t = t.replace(/^(?:an?|some|my|our)\s+(?=\S)/i, '');
+  return t;
 };
 /* HOW PEOPLE REALLY TALK (the maker's idea): takes the extra words out before parseTalk (talk.js) looks for activities.
    CM.plainTalk("Okay, so what I'm gonna do first is piano, and then I wanna do my homework")  ->  "piano, then homework"
@@ -2316,7 +2348,8 @@ const parseTalk = (() => {
       }
       if (dur != null) dur = Math.min(Math.max(dur, 5), 1440);
       if (start != null) { start %= 1440; prevStart = start; prevEnd = start + (dur || 30); if (prevEnd >= 1440) prevEnd = null; }
-      return { title: r.title, start, dur, days: r.days };
+      const short = CM.shortName?.(r.title) || r.title;                 // plain.js
+      return { title: short.charAt(0).toUpperCase() + short.slice(1), start, dur, days: r.days };
     });
     return { items };
   }
