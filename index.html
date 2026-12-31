@@ -911,12 +911,19 @@ button.use-time.use-time,dialog button.use-time.use-time{min-height:40px;margin:
 .show-power p{display:flex;justify-content:space-between;margin:0 0 6px}.show-power u{display:block;height:18px;border:2px solid #fff;border-radius:9px;overflow:hidden;text-decoration:none}.show-power u b{display:block;height:100%;width:100%;transform-origin:0 50%;scale:0 1;transition:scale .2s;background:linear-gradient(90deg,#ffe03a,#ff8a2a,#ff3d7f,#a45cff)}
 .show-target{z-index:4}.show-target svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 10px #fff)}.show-target::after{content:"";position:absolute;inset:-12%;border:5px dashed #ffe03a;border-radius:50%;box-shadow:0 0 0 3px #000,inset 0 0 0 3px #000;animation:show-aim 3s linear infinite}@keyframes show-aim{to{rotate:360deg}}
 .show-plus{z-index:5;color:#ffe03a;font:400 clamp(34px,5vw,64px)/1 Russo,var(--title);-webkit-text-stroke:8px #07061a;paint-order:stroke fill;white-space:nowrap}
-.show-mega{z-index:5;left:0;right:0;top:12%;text-align:center;color:#ffe03a;font:400 clamp(44px,10vw,140px)/1 Russo,var(--title);-webkit-text-stroke:clamp(8px,1.2vw,16px) #07061a;paint-order:stroke fill}
+.show-mega{z-index:5;left:0;right:0;top:12%;text-align:center;color:#ffe03a;font:400 calc(clamp(40px,9.5vw,132px)*var(--big,1))/1 Russo,var(--title);-webkit-text-stroke:clamp(8px,1.2vw,16px) #07061a;paint-order:stroke fill}
 .show-nova{width:0;height:0;z-index:4}.show-nova i{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border:8px solid var(--c);border-radius:50%}
 /* The surprises you can play (games.js) */
 #home-show .show-game{z-index:2}.gaming{touch-action:none}.gaming :is(#home-stickers,#home-bubbles){visibility:hidden}
 .show-how{left:50%;bottom:96px;z-index:5;width:max-content;max-width:calc(100vw - 24px);transform:translateX(-50%);padding:10px 22px;border:3px solid #000;border-radius:16px;background:#ffe03a;color:#1a1240;box-shadow:0 0 0 3px #fff;font:400 clamp(18px,2.4vw,30px)/1.2 Russo,var(--title);text-align:center}
 .show-score{left:0;right:0;bottom:12%;z-index:5;text-align:center;color:#ffe03a;font:400 clamp(30px,5vw,64px)/1.15 Russo,var(--title);-webkit-text-stroke:9px #07061a;paint-order:stroke fill}
+.show-crack{inset:0;z-index:5}.show-crack path{fill:none;stroke:#000a;stroke-width:9}.show-crack path+path{stroke:#fff;stroke-width:3.5}
+.show-shadow{z-index:1;border-radius:50%;background:radial-gradient(closest-side,#000,#0000)}
+.show-beams{width:0;height:0;z-index:3}.show-beams i{position:absolute;left:0;top:-9vmin;width:150vmax;height:18vmin;transform-origin:0 50%;rotate:var(--a);opacity:.95;background:linear-gradient(#0000,var(--c) 30%,#fff 50%,var(--c) 70%,#0000);clip-path:polygon(0 50%,100% 0,100% 100%)}
+.show-bolt{inset:0;z-index:4;filter:drop-shadow(0 0 12px #38b6ff)}.show-bolt path{fill:none;stroke:#7fe9ff;stroke-width:14;stroke-linejoin:round}.show-bolt path+path{stroke:#fff;stroke-width:5}
+.show-ice{inset:0;z-index:4;background:radial-gradient(circle at 30% 20%,#ffffff99,#0000 40%),linear-gradient(135deg,#bff0ffcc,#5fc4ffcc 50%,#d9f6ffcc)}
+.show-shard{z-index:4;background:linear-gradient(135deg,#f2fcffee,#7fd4ffdd 55%,#d9f6ffee)}
+.show-slime{left:-6%;right:-6%;top:0;bottom:-20%;z-index:3}.show-slime svg{display:block;width:100%;height:100%;filter:drop-shadow(0 -8px 0 #1a1240)}.show-slime path{fill:#7ee02ae0;stroke:#dcff9a;stroke-width:8;vector-effect:non-scaling-stroke}
 
 </style>
 <style>
@@ -6537,7 +6544,7 @@ CM.voice = (input, save) => {
   let blasts = 0, count = 0, power = 0, best = 0, meter = null; const FULL = 5; let blastAt = -9999;
   try { best = +localStorage.getItem('cm9000guide2.blasts') || 0; } catch {}
   function gauge() { if (!meter?.isConnected) return; const [n, b] = meter.querySelectorAll('span'); n.textContent = `Explosions: ${count}`; b.textContent = count > best ? 'New record!' : best ? `Record: ${best}` : 'Click to blast!'; meter.querySelector('u b').style.scale = `${Math.min(1, power / FULL)} 1`; }
-  function score(n) { count++; power = Math.min(FULL, power + n); if (power >= FULL && performance.now() - blastAt > 1600) { blastAt = performance.now(); power = 0; mega(); } gauge(); }          // one blast at a time
+  function score(n, x, y) { count++; power = Math.min(FULL, power + n); if (power >= FULL && performance.now() - blastAt > 2200) { blastAt = performance.now(); power = 0; mega(x, y); } gauge(); }          // one blast at a time
   const plus = (text, x, y) => { const e = add('show-plus', text); e.style.left = Math.max(4, Math.min(innerWidth - 150, x - 50)) + 'px'; e.style.top = y - 30 + 'px'; e.animate([{ scale: 0 }, { scale: 1.3, offset: .2 }, { scale: 1, offset: .6 }, { translate: '0 -80px', opacity: 0 }], { duration: 900, fill: 'both' }).onfinish = () => e.remove(); };
   function target() {
     if (stage.querySelectorAll('.show-target').length > 2) return;
@@ -6546,19 +6553,96 @@ CM.voice = (input, save) => {
     for (let i = 0; i <= 8; i++) path.push({ translate: `${(way ? i / 8 : 1 - i / 8) * (W + z * 2) - z}px ${y + Math.sin(i * 1.5) * H * .09}px` });
     e.animate(path, { duration: 3600 }).onfinish = () => e.remove();
   }
-  // A ball of light pulls everything in, and then it goes off
-  function mega() {
-    const W = innerWidth, H = innerHeight; sound('mega');
-    for (let i = 0; i < 60 && bits.length < 850; i++) { const a = i / 60 * 6.283, d = Math.min(W, H) * .5; bits.push({ x: W / 2 + Math.cos(a) * d, y: H / 2 + Math.sin(a) * d, vx: -Math.cos(a) * d * 1.7, vy: -Math.sin(a) * d * 1.7, r: 8, c: any(['#fff', '#ffe03a', '#ff3df0']), age: 0, life: .62, fall: 0, dot: true }); }
-    timers.push(setTimeout(() => {
-      if (!stage) return;
-      const n = add('show-nova', ['#fff', '#ffe03a', '#ff3df0', '#38d6ff'].map(c => `<i style="--c:${c}"></i>`).join('')), big = Math.hypot(W, H) / 100; n.style.left = W / 2 + 'px'; n.style.top = H / 2 + 'px';
-      [...n.children].forEach((r, i) => r.animate([{ scale: 0, opacity: 1 }, { scale: big, opacity: 0 }], { duration: 900 + i * 180, delay: i * 90, easing: 'cubic-bezier(.1,.7,.4,1)', fill: 'both' })); setTimeout(() => n.remove(), 2000);
-      const t = add('show-mega', 'MEGA BLAST!'); t.animate([{ scale: 5, opacity: 0, easing: 'ease-in' }, { scale: .9, opacity: 1, offset: .14 }, { scale: 1, offset: .2 }, { scale: 1.08, opacity: 1, offset: .8 }, { scale: 3, opacity: 0 }], { duration: 1700, fill: 'both' }).onfinish = () => t.remove();
-      burst(W / 2, H / 2, 200, 1300); firework(W * .2, H * .3, 1.4); firework(W * .8, H * .3, 1.4); fly(12, 1); shake(30, 800);
-      stage.animate([{ scale: 1 }, { scale: 1.14, offset: .12 }, { scale: 1 }], { duration: 900, easing: 'ease-out' });
+  /* THE MEGA BLASTS (the maker: "more fun", "15 different"). Fifteen kinds, a different one every time, right where the last click was.
+     Every blast in the same surprise is one level higher: MEGA, SUPER, ULTRA, GIGA, UNSTOPPABLE. Each kind loads for 0.7 seconds, and then it goes off. */
+  const LEVELS = ['MEGA BLAST!', 'SUPER BLAST!', 'ULTRA BLAST!', 'GIGA BLAST!', 'UNSTOPPABLE!'];
+  let level = 0, kinds = [];
+  const later = (ms, what) => timers.push(setTimeout(() => { if (stage) what(); }, ms));
+  const gone = (e, frames, o) => { e.animate(frames, { fill: 'both', ...o }).onfinish = () => e.remove(); return e; };
+  function suck(x, y, colors) { const d = Math.min(innerWidth, innerHeight) * .5; for (let i = 0; i < 60 && bits.length < 850; i++) { const a = i / 60 * 6.283; bits.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: -Math.cos(a) * d * 1.7, vy: -Math.sin(a) * d * 1.7, r: 8, c: any(colors), age: 0, life: .62, fall: 0, dot: true }); } }
+  function nova(x, y, colors) { const big = Math.hypot(innerWidth, innerHeight) / 90, n = add('show-nova', colors.map(c => `<i style="--c:${c}"></i>`).join('')); n.style.left = x + 'px'; n.style.top = y + 'px'; [...n.children].forEach((r, i) => r.animate([{ scale: 0, opacity: 1 }, { scale: big, opacity: 0 }], { duration: 900 + i * 180, delay: i * 90, easing: 'cubic-bezier(.1,.7,.4,1)', fill: 'both' })); setTimeout(() => n.remove(), 2000); }
+  // Cracks in the "glass" of the screen
+  function cracks(x, y) {
+    const W = innerWidth, H = innerHeight, far = Math.hypot(W, H); let d = '';
+    for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + between(-.15, .15); d += `M${x} ${y}`; for (let q = 1; q < 7; q++) { const l = far * .5 * (q / 6) ** 1.4, b = a + between(-.13, .13); d += `L${(x + Math.cos(b) * l).toFixed()} ${(y + Math.sin(b) * l).toFixed()}`; } }
+    for (const r of [.07, .15, .26]) { d += 'M'; for (let i = 0; i <= 13; i++) { const a = i / 13 * 6.283, l = far * r * between(.8, 1.15); d += `${i ? 'L' : ''}${(x + Math.cos(a) * l).toFixed()} ${(y + Math.sin(a) * l).toFixed()}`; } }
+    gone(add('show-crack', `<svg width="${W}" height="${H}"><path d="${d}"/><path d="${d}"/></svg>`), [{ opacity: 1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], { duration: 2100 });
+  }
+  const BLASTS = {
+    // Rings of light, and stickers fly out at you
+    nova(x, y, W, H) { suck(x, y, ['#fff', '#ffe03a', '#ff3df0']); later(700, () => { nova(x, y, ['#fff', '#ffe03a', '#ff3df0', '#38d6ff']); fly(16, 1); }); },
+    // A black hole eats the stickers of the page and spits them out again
+    hole(x, y, W, H) {
+      const z = Math.min(W, H) * .5, e = add('show-hole'); Object.assign(e.style, { left: x - z / 2 + 'px', top: y - z / 2 + 'px', width: z + 'px', height: z + 'px' }); gone(e, [{ scale: 0, rotate: '0deg' }, { scale: 1, rotate: '400deg', offset: .55 }, { scale: 1.5, rotate: '620deg', offset: .72 }, { scale: 0, rotate: '900deg' }], { duration: 1300, easing: 'linear' });
+      const all = Object.keys(CM.mural.stickers), q = Math.min(W, H) * .15; for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, d = Math.hypot(W, H) * between(.35, .55), s = put(any(all), q, x, y); gone(s, [{ translate: `${Math.cos(a) * d}px ${Math.sin(a) * d}px`, scale: 1, rotate: '0deg', easing: 'ease-in' }, { translate: '0 0', scale: 0, rotate: '500deg', offset: .42 }, { translate: '0 0', scale: 0, offset: .46, easing: 'ease-out' }, { translate: `${Math.cos(a + 2) * d * 1.5}px ${Math.sin(a + 2) * d * 1.5}px`, scale: 1.7, rotate: '1100deg' }], { duration: 1700 }); }
+      later(800, () => nova(x, y, ['#a45cff', '#38d6ff', '#fff']));
+    },
+    // Something GIANT falls on the screen, and the glass cracks
+    smash(x, y, W, H) {
+      const z = Math.min(W, H) * .8, e = put(any(['dino', 'burger', 'castle', 'robot', 'snowman', 'monster', 'banana', 'duck']), z, x, y), shadow = add('show-shadow'); Object.assign(shadow.style, { left: x - z / 2 + 'px', top: y - z / 4 + 'px', width: z + 'px', height: z / 2 + 'px' });
+      gone(shadow, [{ scale: .1, opacity: 0 }, { scale: 1, opacity: .7, offset: .35 }, { scale: 1, opacity: 0 }], { duration: 2000 }); gone(e, [{ translate: `0 ${-y - z}px`, scale: 1.3, rotate: '-25deg', easing: 'cubic-bezier(.7,0,1,.6)' }, { translate: '0 0', scale: '1.35 .7', rotate: '0deg', offset: .3 }, { translate: `0 ${-H * .05}px`, scale: '.94 1.08', offset: .4 }, { translate: '0 0', scale: 1, offset: .48 }, { translate: '0 0', scale: 1, offset: .75, easing: 'ease-in' }, { translate: `0 ${H + z}px`, scale: 1, rotate: '20deg' }], { duration: 2300 });
+      later(690, () => cracks(x, y));
+    },
+    // Giant laser beams turn around
+    lasers(x, y, W, H) {
+      suck(x, y, ['#38d6ff', '#fff', '#7dff5a']);
+      later(700, () => { const n = 10, e = add('show-beams', Array.from({ length: n }, (_, i) => `<i style="--a:${i * 360 / n}deg;--c:${['#ff3d7f', '#ffe03a', '#38d6ff', '#7dff5a', '#a45cff'][i % 5]}"></i>`).join('')); e.style.left = x + 'px'; e.style.top = y + 'px'; gone(e, [{ rotate: '0deg', scale: 0 }, { rotate: '30deg', scale: 1, offset: .15 }, { rotate: '190deg', scale: 1, offset: .85 }, { rotate: '230deg', scale: '1 0', opacity: 0 }], { duration: 1900 }); for (let i = 0; i < 6; i++) later(i * 260, () => { sound('laser', { side: i % 2 ? .7 : -.7 }); const a = i * 1.1; firework(x + Math.cos(a) * W * .3, y + Math.sin(a) * H * .3, 1); }); });
+    },
+    // A volcano of stickers
+    volcano(x, y, W, H) {
+      const all = Object.keys(CM.mural.stickers); shake(8, 700); suck(x, H, FIRE3);
+      later(700, () => { for (let i = 0; i < 44; i++) { const q = Math.min(W, H) * between(.1, .24), e = put(any(all), q, x, H + q), dx = between(-.65, .65) * W, up = between(.55, 1.15) * H; gone(e, [{ translate: '0 0', rotate: '0deg', scale: .3, easing: 'cubic-bezier(.1,.7,.4,1)' }, { translate: `${dx * .6}px ${-up}px`, rotate: between(-300, 300) + 'deg', scale: 1, offset: .45, easing: 'cubic-bezier(.6,0,.9,.4)' }, { translate: `${dx}px ${q * 3}px`, rotate: between(-700, 700) + 'deg', scale: 1 }], { duration: between(1300, 1900), delay: i * 14 }); } for (let i = 0; i < 12; i++) later(i * 70, () => { for (let n = 0; n < 16 && bits.length < 880; n++) bits.push({ x: x + between(-30, 30), y: H, vx: between(-420, 420), vy: between(-1300, -700), r: between(6, 15), c: any(FIRE3), age: 0, life: between(.9, 1.6), fall: 1100, dot: true }); }); });
+    },
+    // One explosion starts the next one, all over the screen
+    chain(x, y, W, H) { later(500, () => { for (let i = 0; i < 11; i++) later(i * 120, () => { const a = i * 2.4, d = Math.min(W, H) * .07 * i; const px = Math.max(40, Math.min(W - 40, x + Math.cos(a) * d * 1.5)), py = Math.max(40, Math.min(H - 40, y + Math.sin(a) * d)); explode(px, py); firework(px, py, .7); }); }); },
+    // Paint bombs cover the screen
+    paint(x, y, W, H) {
+      suck(x, y, COLORS); later(700, () => { for (let i = 0; i < 16; i++) later(i * 55, () => { const z = Math.min(W, H) * between(.35, .8), e = add('show-splat', `<svg viewBox="-110 -110 220 220"><path d="${blob()}" fill="${COLORS[i % 6]}" stroke="#1a1240" stroke-width="4"/></svg>`), px = i ? between(0, W) : x, py = i ? between(0, H) : y; Object.assign(e.style, { width: z + 'px', height: z + 'px', left: px - z / 2 + 'px', top: py - z / 2 + 'px' }); if (i % 3 === 0) sound('slash', { side: px / W * 2 - 1 }); gone(e, [{ scale: 0 }, { scale: 1.15, offset: .1 }, { scale: 1, offset: .16 }, { scale: 1, translate: '0 0', opacity: 1, offset: .65, easing: 'ease-in' }, { scale: '.9 1.3', translate: `0 ${H * .6}px`, opacity: 0 }], { duration: 1700 }); }); });
+    },
+    // A tornado takes everything around and around
+    tornado(x, y, W, H) {
+      const all = Object.keys(CM.mural.stickers); ENDS.whirl([], W, H); for (let i = 0; i < 34; i++) { const z = Math.min(W, H) * between(.09, .17), e = put(any(all), z, x, y), a = i * .9, path = []; for (let q = 0; q <= 14; q++) { const d = (.08 + (q / 14) ** 1.3 * .75) * Math.max(W, H), b = a + q * .75; path.push({ translate: `${Math.cos(b) * d}px ${Math.sin(b) * d * .7}px`, scale: q / 7, rotate: q * 80 + 'deg' }); } gone(e, path, { duration: 1900, delay: i * 14 }); }
+    },
+    // Lightning everywhere. Every bolt is drawn from the top down; the page itself never flashes.
+    lightning(x, y, W, H) {
+      const strike = (px, py) => { let d = `M${px + between(-60, 60)} 0`; for (let i = 1; i <= 9; i++) d += `L${px + (i === 9 ? 0 : between(-45, 45))} ${py * i / 9}`; gone(add('show-bolt', `<svg width="${W}" height="${H}"><path d="${d}"/><path d="${d}"/></svg>`), [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)', offset: .2 }, { clipPath: 'inset(0 0 0% 0)', opacity: 1, offset: .5 }, { clipPath: 'inset(0 0 0% 0)', opacity: 0 }], { duration: 800 }); later(150, () => { ring(px, py, 1.3); burst(px, py, 26, 620, { colors: ['#7fe9ff', '#fff', '#ffe03a'], bit: { dot: true } }); }); };
+      sound('lightning'); later(650, () => strike(x, y)); for (let i = 0; i < 9; i++) later(850 + i * 150, () => strike(between(.06, .94) * W, between(.35, .95) * H));
+    },
+    // Everything freezes, and then the ice breaks
+    ice(x, y, W, H) {
+      gone(add('show-ice'), [{ opacity: 0 }, { opacity: 1, offset: .5 }, { opacity: 1, offset: .96 }, { opacity: 0 }], { duration: 750 });
+      later(700, () => { sound('shatter'); cracks(x, y); const n = 7, m = 5; for (let i = 0; i < n * m; i++) { const w = W / n, h = H / m, px = (i % n) * w, py = Math.floor(i / n) * h, e = add('show-shard'), c = [px + w / 2 - x, py + h / 2 - y]; Object.assign(e.style, { left: px + 'px', top: py + 'px', width: w * 1.25 + 'px', height: h * 1.25 + 'px', clipPath: `polygon(${between(0, 25)}% ${between(0, 25)}%,${between(75, 100)}% ${between(0, 30)}%,${between(70, 100)}% ${between(70, 100)}%,${between(0, 30)}% ${between(75, 100)}%)` }); gone(e, [{ transform: 'perspective(700px)', opacity: 1, easing: 'ease-in' }, { transform: `perspective(700px) translate3d(${c[0] * .8}px,${c[1] * .8 + H * .5}px,${between(100, 480)}px) rotate3d(${between(-1, 1)},${between(-1, 1)},.4,${between(-300, 300)}deg)`, opacity: 0 }], { duration: between(1000, 1600) }); } });
+    },
+    // Everyone runs over the screen
+    stampede(x, y, W, H) { shake(10, 700); later(600, () => ENDS.stampede(['dino', 'dragon', 'panda', 'fox', 'turtle', 'crab', 'monster', 'penguin'].sort(() => Math.random() - .5), W, H)); },
+    // A planet comes from far away and hits the screen
+    planet(x, y, W, H) {
+      const z = Math.min(W, H) * .5; gone(put('planet', z, x, y), [{ translate: `${W * .3}px ${-H * .4}px`, scale: 0, rotate: '0deg', easing: 'cubic-bezier(.8,0,1,.5)' }, { translate: '0 0', scale: 3.2, rotate: '300deg', opacity: 1 }], { duration: 720 });
+      later(1050, () => { cracks(x, y); nova(x, y, ['#ff8a2a', '#ffe03a', '#fff']); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, d = Math.hypot(W, H) * .7; gone(put(i % 2 ? 'planet' : 'star', z * between(.2, .5), x, y), [{ translate: '0 0', scale: .5 }, { translate: `${Math.cos(a) * d}px ${Math.sin(a) * d}px`, scale: 1.4, rotate: between(-700, 700) + 'deg' }], { duration: 1300, easing: 'ease-out' }); } });
+    },
+    // A wave of slime goes up, and down again
+    slime(x, y, W, H) {
+      const n = 9; let d = 'M0 70'; for (let i = 0; i < n; i++) d += `Q${(i + .5) * 1000 / n} ${i % 2 ? 130 : -10} ${(i + 1) * 1000 / n} 70`; d += 'V1000H0Z';
+      gone(add('show-slime', `<svg viewBox="0 0 1000 1000" preserveAspectRatio="none"><path d="${d}"/></svg>`), [{ translate: '0 100%', easing: 'cubic-bezier(.3,.9,.4,1)' }, { translate: '0 12%', offset: .42 }, { translate: '-4% 16%', offset: .62, easing: 'ease-in' }, { translate: '0 105%' }], { duration: 2300 });
+      sound('octopus'); for (let i = 0; i < 24; i++) later(500 + i * 45, () => { const px = between(0, W); burst(px, H * between(.3, .8), 7, 420, { colors: ['#9dff3a', '#4fd11c', '#e4ffb8'], bit: { dot: true, r: between(8, 18), fall: 800 } }); });
+    },
+    // A giant wheel of stickers turns and flies out
+    wheel(x, y, W, H) { const all = Object.keys(CM.mural.stickers).sort(() => Math.random() - .5).slice(0, 12); ENDS.ring(all, W, H); later(900, () => nova(W / 2, H / 2, ['#ff3df0', '#7dff5a', '#ffe03a'])); },
+    // The whole world turns around
+    flip(x, y, W, H) {
+      later(650, () => { for (const e of [stage, ...home.querySelectorAll('#home-wall,#home-stickers')]) moves.push(e.animate([{ rotate: '0deg', scale: 1 }, { rotate: '180deg', scale: .55, offset: .4 }, { rotate: '200deg', scale: .55, offset: .55 }, { rotate: '360deg', scale: 1 }], { duration: 1500, easing: 'ease-in-out' })); fly(14, 1.2); });
+    },
+  }, FIRE3 = ['#ffd12e', '#ff8a2a', '#ff4b2e', '#fff'];
+  function mega(x, y) {
+    const W = innerWidth, H = innerHeight; if (!kinds.length) { const was = stage.dataset.blast; kinds = Object.keys(BLASTS).sort(() => Math.random() - .5); if (kinds.at(-1) === was) kinds.reverse(); }
+    const kind = kinds.pop(), n = Math.min(level++, LEVELS.length - 1); stage.dataset.blast = kind; sound('mega'); BLASTS[kind](x, y, W, H);
+    later(700, () => {
+      const t = add('show-mega', LEVELS[n]); t.style.setProperty('--big', 1 + n * .07); t.style.color = ['#ffe03a', '#7dff5a', '#38d6ff', '#ff8a2a', '#ff5fe0'][n];
+      gone(t, [{ scale: 5, opacity: 0, easing: 'ease-in' }, { scale: .9, opacity: 1, offset: .14 }, { scale: 1, offset: .2 }, { scale: 1.08, opacity: 1, offset: .8 }, { scale: 3, opacity: 0 }], { duration: 1700 });
+      burst(x, y, 120 + n * 35, 1300); for (let i = 0; i <= n + 1; i++) firework(W * between(.1, .9), H * between(.12, .5), 1.2 + n * .1); if (n > 1) cannons(); shake(24 + n * 4, 800);
+      stage.animate([{ scale: 1 }, { scale: 1.12 + n * .02, offset: .12 }, { scale: 1 }], { duration: 900, easing: 'ease-out' });
       stage.querySelectorAll('.show-target').forEach(e => { const b = e.getBoundingClientRect(); firework(b.x + b.width / 2, b.y + b.height / 2, 1); e.remove(); });
-    }, 700));
+    });
   }
   home.addEventListener('pointerdown', e => {
     if (!stage || calm() || e.target.closest('#home-exit, #home-voice')) return;
@@ -6568,7 +6652,7 @@ CM.voice = (input, save) => {
     if (!meter?.isConnected) return;                                                            // not during GO! and the last curtain
     const hit = [...stage.querySelectorAll('.show-target')].find(t => { const b = t.getBoundingClientRect(); return x > b.x - 18 && x < b.right + 18 && y > b.y - 18 && y < b.bottom + 18; });
     if (hit) { hit.remove(); firework(x, y, 1.2); plus('+3 POWER', x, y); sound('hit', { side: x / innerWidth * 2 - 1 }); }
-    score(hit ? 3 : 1);
+    score(hit ? 3 : 1, x, y);
   });
 
   const SHOWS = {
@@ -6846,7 +6930,7 @@ CM.voice = (input, save) => {
     at(.5, () => backdrop(INFO[name].scene, INFO[name].ink));
     if (!quiet) hushMusic = CM.boom.music(18.5, NAMES.indexOf(name));
     const hello = INFO[name].hello + '!', open = curtain(hello, INFO[name].title); tune(0); at(.35, () => shout(hello, true, opening(name))); at(2, () => open.up());
-    count = power = 0;
+    count = power = level = 0;
     at(2.2, () => {
       meter = add('show-power', '<p><span></span><span></span></p><u><b></b></u>'); gauge(); for (let i = 0; i < 9; i++) at(.8 + i * 1.3, target);
       slow = 1.6;
@@ -6908,7 +6992,7 @@ CM.voice = (input, save) => {
   };
   const LINES = [...NAMES.map(opening), 'ONE!', 'TWO!', 'THREE!', 'GO!', 'MISSION COMPLETED!'], LINE_OF = Object.fromEntries(NAMES.map(n => [opening(n), INFO[n].title]));
   for (const n of NAMES) for (const l of [...MIDDLE[n], INFO[n].line, INFO[n].last]) if (!LINES.includes(l)) { LINES.push(l); LINE_OF[l] = INFO[n].title; }
-  CM.surprise = { game: addGame, games: () => Object.keys(GAMES), show, stop, charge, names: NAMES, trail: TRAIL, info: INFO, lines: LINES, lineOf: LINE_OF, get ended() { return ended; }, get count() { return count; }, get best() { return best; }, get on() { return !!stage; }, get bits() { return bits.length; } };
+  CM.surprise = { blasts: Object.keys(BLASTS), blast: (k, x, y) => { kinds = [k]; mega(x, y); }, game: addGame, games: () => Object.keys(GAMES), show, stop, charge, names: NAMES, trail: TRAIL, info: INFO, lines: LINES, lineOf: LINE_OF, get ended() { return ended; }, get count() { return count; }, get best() { return best; }, get on() { return !!stage; }, get bits() { return bits.length; } };
 }
 
 </script>
