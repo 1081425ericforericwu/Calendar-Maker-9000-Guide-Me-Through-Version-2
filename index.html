@@ -7560,7 +7560,7 @@ Oh, somewhere in this favored land the sun is shining bright;\nThe band is playi
    Leaving the house stops it. Coming back soon goes on with the time that was left; after 5 minutes away it is full again. */
 {
   // The maker, the maker, plays as long as they want. The maker will say when the timer comes back: then make this true.
-  let TIMER_ON = false; try { if (localStorage.getItem('cm9000guide2.timer') === 'on') TIMER_ON = true; } catch {}   // 'on' is for tests
+  let TIMER_ON = true; try { if (localStorage.getItem('cm9000guide2.timer') === 'on') TIMER_ON = true; } catch {}   // 'on' is for tests
 
   const FULL = 5 * 60000, REST = 5 * 60000, RING = 10000, KEY = 'cm9000guide2.clock', page = () => document.getElementById('house-page');
   const make = (tag, id, text = '') => { const e = document.createElement(tag); e.id = id; e.textContent = text; return e; };
@@ -7912,14 +7912,14 @@ CM.clean = (input, rate) => {
   // ---- The window
   const win = make('dialog', 'studio'), who$ = make('div', 'studio-who'), card = make('div', 'studio-card'), line$ = make('p', 'studio-line'), count = make('p', 'studio-count'), bar = make('div', 'studio-bar'), tell = make('p', 'studio-tell');
   const rec = make('button', 'studio-rec'), listen = make('button', 'studio-listen', 'Listen'), del = make('button', 'studio-del', 'Delete this one'), before = make('button', 'studio-before', 'Back'), next = make('button', 'studio-next', 'Next');
-  const mode = make('div', 'studio-mode'), all = make('button', 'studio-all', 'Delete all my voices'), group = make('button', 'studio-group'), shut = make('button', 'studio-close', 'Done');
+  const mode = make('div', 'studio-mode'), all = make('button', 'studio-all', 'Delete all my voices'), group = make('button', 'studio-group'), save$ = make('button', 'studio-save', 'Save all my voices'), shut = make('button', 'studio-close', 'Done');
   const title = make('h2', 'studio-title', 'Say the scripts'), rows = [make('div', 'studio-steps'), make('div', 'studio-foot')], sure = make('div', 'studio-sure');
   win.setAttribute('aria-labelledby', 'studio-title'); tell.setAttribute('role', 'status'); bar.append(make('i')); who$.setAttribute('role', 'group'); who$.setAttribute('aria-label', 'Who is talking?');
   for (const w of WHO) { const b = make('button'), pic = w === 'show' ? new DOMParser().parseFromString(CM.mural.sticker(CM.mural.stickers.rocket), 'text/html').body.firstElementChild : document.querySelector(`#home-page [data-art="${w}"]`).cloneNode(true); b.dataset.who = w; pic.removeAttribute('data-art'); pic.setAttribute('class', 'studio-pic'); b.append(pic, make('b', '', NAMES[w]), make('span')); b.onclick = () => go(w, 0); who$.append(b); }
   for (const [value, words] of [['real', 'My real voice'], ['silly', 'My voice, but silly']]) { const b = make('button', '', words); b.dataset.mode = value; b.onclick = () => { keep(MODE, value); draw(); if (has()) hear(); }; mode.append(b); }
   mode.setAttribute('role', 'group'); mode.setAttribute('aria-label', 'How it sounds');
   card.append(count, line$, bar, rec, tell);
-  rows[0].append(before, listen, del, next); rows[1].append(group, all, shut);
+  rows[0].append(before, listen, del, next); rows[1].append(save$, group, all, shut);
   sure.append(make('b', '', 'Are you sure you want to delete all your voices?'), make('button', 'studio-yes', 'Yes, delete them'), make('button', 'studio-no', 'No, keep them')); sure.hidden = true;
   win.append(title, who$, card, rows[0], mode, make('p', 'studio-note', 'Your voice stays in this browser on this computer. Nobody else can hear it. Ask a grown-up before you let other people hear it.'), sure, rows[1]);
   document.body.append(win);
@@ -7932,7 +7932,7 @@ CM.clean = (input, rate) => {
     line$.textContent = line(); count.textContent = `Script ${at + 1} of ${SAY[who].length}` + (who === 'show' ? ': ' + (CM.surprise.lineOf[line()] || 'every show') : ''); card.classList.toggle('on', !!taking);
     rec.textContent = taking ? 'Stop' : has() ? 'Say it again' : 'Record'; listen.disabled = del.disabled = !has() || !!taking; before.disabled = !!taking || (at === 0 && who === WHO[0]); next.disabled = !!taking;
     for (const b of mode.children) b.setAttribute('aria-pressed', b.dataset.mode === (kept(MODE) === 'silly' ? 'silly' : 'real'));
-    all.disabled = !voices.size || !!taking;
+    all.disabled = save$.disabled = !voices.size || !!taking;
     group.textContent = `Delete all the ${NAMES[who]} voices`; group.disabled = !!taking || ![...voices.keys()].some(k => k.startsWith(who + '|'));
   }
   function go(w, n, words = '') { finish(false); stop(); who = w; at = n; tell.textContent = words; sure.hidden = true; draw(); }
@@ -7941,6 +7941,18 @@ CM.clean = (input, rate) => {
   async function hear() { try { await play(who, line()); } catch { tell.textContent = 'That one will not play. Try to say it again.'; } }
   listen.onclick = hear;
   del.onclick = async () => { const k = key(who, line()); stop(); voices.delete(k); sounds.delete(k); try { await work('readwrite', s => s.delete(k)); tell.textContent = 'Deleted.'; } catch {} draw(); };
+  // All the recordings in one file, for the maker to keep or hand over. It goes to this computer's downloads and nowhere else.
+  save$.onclick = async () => {
+    save$.disabled = true; tell.textContent = 'Making the file…';
+    try {
+      const read = item => new Promise((yes, no) => { const f = new FileReader(); f.onload = () => yes(f.result.split(',')[1] || ''); f.onerror = no; f.readAsDataURL(new Blob([item.bytes])); });
+      const lines = {}; for (const [k, item] of voices) lines[k] = { type: item.type, data: await read(item) };
+      const d = await CM.saver(); if (!d) { tell.textContent = 'This computer can’t save the file here. Open the website in Chrome and try again.'; return; }
+      await d.save({ filename: 'my-voices.json', data: new Blob([JSON.stringify({ made: 'my-voices', lines })], { type: 'application/json' }) });
+      tell.textContent = `Saved ${voices.size} voices in the file my-voices.json. Look in Downloads.`;
+    } catch (e) { tell.textContent = e?.code === 'declined' ? 'Okay, no file was saved.' : 'That did not work. Try again.'; }
+    finally { draw(); tell.scrollIntoView({ block: 'nearest' }); }
+  };
   // One question for both: only this group (the surprises, or one character), or everything
   let only = null;
   const ask = (w, from) => { only = w; sure.firstChild.textContent = w ? `Are you sure you want to delete all ${[...voices.keys()].filter(k => k.startsWith(w + '|')).length} of your ${NAMES[w]} voices? The others stay.` : 'Are you sure you want to delete all your voices?'; sure.hidden = false; sure.scrollIntoView({ block: 'nearest' }); const no = sure.querySelector('#studio-no'); no.onclick = () => { sure.hidden = true; from.focus(); }; no.focus(); };
