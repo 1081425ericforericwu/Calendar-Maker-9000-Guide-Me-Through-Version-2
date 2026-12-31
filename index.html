@@ -913,6 +913,10 @@ button.use-time.use-time,dialog button.use-time.use-time{min-height:40px;margin:
 .show-plus{z-index:5;color:#ffe03a;font:400 clamp(34px,5vw,64px)/1 Russo,var(--title);-webkit-text-stroke:8px #07061a;paint-order:stroke fill;white-space:nowrap}
 .show-mega{z-index:5;left:0;right:0;top:12%;text-align:center;color:#ffe03a;font:400 clamp(44px,10vw,140px)/1 Russo,var(--title);-webkit-text-stroke:clamp(8px,1.2vw,16px) #07061a;paint-order:stroke fill}
 .show-nova{width:0;height:0;z-index:4}.show-nova i{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border:8px solid var(--c);border-radius:50%}
+/* The surprises you can play (games.js) */
+#home-show .show-game{z-index:2}.gaming{touch-action:none}.gaming :is(#home-stickers,#home-bubbles){visibility:hidden}
+.show-how{left:50%;bottom:96px;z-index:5;width:max-content;max-width:calc(100vw - 24px);transform:translateX(-50%);padding:10px 22px;border:3px solid #000;border-radius:16px;background:#ffe03a;color:#1a1240;box-shadow:0 0 0 3px #fff;font:400 clamp(18px,2.4vw,30px)/1.2 Russo,var(--title);text-align:center}
+.show-score{left:0;right:0;bottom:12%;z-index:5;text-align:center;color:#ffe03a;font:400 clamp(30px,5vw,64px)/1.15 Russo,var(--title);-webkit-text-stroke:9px #07061a;paint-order:stroke fill}
 
 </style>
 <style>
@@ -5673,6 +5677,23 @@ CM.voice = (input, save) => {
     bang3: k => { k.tone('sine', [1900, 140], 0, .35, .5, { still: 1 }); k.boom(.03, 1); k.tone('triangle', [500, 90], .03, .5, .5, { dirt: 1, still: 1 }); k.air([2500, 200], .02, .5, .7, { tight: .3 }); [.25, .37, .47].forEach((t, i) => k.tone('sine', [700 + i * 250, 200], t, .12, .3, { side: i - 1 })); },
     mega: k => { k.air([300, 9000], 0, .62, .5, { in: .5 }); k.tone('sawtooth', [90, 1500], 0, .6, .26, { many: 4, low: [400, 8000], wob: [22, .5] }); k.kick(.7, 1); k.boom(.7, 1); k.boom(.78, .9); k.air([6000, 160], .7, 1.5, .95, { tight: .3 }); k.tone('sawtooth', [330, 55], .7, 1.2, .45, { many: 4, dirt: 1, low: [5000, 200], still: 1 }); k.brass([392, 523, 659, 784, 1047], .74, 1.3, .3); for (let i = 0; i < 16; i++) k.air(2500 + Math.random() * 6000, 1 + Math.random() * 1.1, .035, .4, { side: Math.random() * 1.6 - .8 }); k.bells([2093, 2637, 3136, 4186], 1.3, .08, .09); },
     hit: k => { k.tone('square', [880, 1760], 0, .09, .2, { hold: 1, still: 1 }); k.tone('square', [1320, 2640], .08, .16, .2, { hold: 1, still: 1 }); k.kick(0, .8); k.air([5000, 800], 0, .25, .5); },
+    // the surprises you can play (games.js)
+    fireball: k => { k.air([400, 2600, 700], 0, .5, .7, { in: .05, wob: [22, .5] }); k.tone('sawtooth', [500, 110], 0, .45, .3, { dirt: 1, low: [3000, 400] }); },
+    punch: k => { k.kick(0, 1); k.air([4500, 500], 0, .16, .9, { tight: .4 }); k.tone('square', [620, 150], 0, .16, .3, { dirt: 1 }); k.tone('triangle', [1500, 300], .02, .1, .3); },
+    slash: k => { k.air([1500, 9000], 0, .13, .9, { tight: 1.4, side: [-.7, .7] }); k.tone('triangle', [3600, 2400], .03, .25, .16, { still: 1 }); k.air([2500, 500], .07, .16, .7, { tight: 2 }); k.tone('sine', [420, 130], .07, .14, .5); },
+    throw: k => { k.air([500, 3000], 0, .22, .5, { tight: 2, in: .05 }); k.tone('sine', [260, 900], 0, .2, .18); },
+    thud: k => { k.kick(0, 1); k.air([1400, 200], 0, .2, .8); k.tone('triangle', [330, 120], 0, .16, .5, { dirt: 1 }); },
+    laser: k => { k.tone('sawtooth', [3200, 160], 0, .24, .32, { low: [9000, 800], side: -.6 }); k.tone('square', [2500, 130], .02, .24, .2, { side: .6 }); k.air([6000, 1200], 0, .1, .4); },
+    gate: k => { k.bells([1568, 2093, 2637, 3136], 0, .035, .2, .5); k.air([1500, 9000], 0, .3, .4, { side: [-.8, .8] }); },
+    fuse: k => { k.air(6500, 0, .4, .4, { wob: [40, .8] }); k.tone('square', [1900, 1900], 0, .05, .16, { still: 1 }); k.tone('square', [1900, 1900], .14, .05, .16, { still: 1 }); },
+    pad0: k => { k.kick(0, 1); k.snare(.12, .8); k.kick(.24, 1); k.crash(.24, .4, .6); },
+    pad1: k => { k.tone('sawtooth', [110, 108], 0, .7, .5, { wob: [9, 1], dirt: 1, low: [400, 5000, 400, 5000, 400], q: 8, still: 1 }); k.kick(0, 1); },
+    pad2: k => { k.strum([196, 294, 392, 587], 0, .7, .3); k.tone('sawtooth', [784, 880], .05, .5, .16, { vib: [6, 40], dirt: 1, still: 1 }); },
+    pad3: k => { [0, .09, .18, .3].forEach((t, i) => k.air(i % 2 ? [4500, 600] : [600, 5000], t, .09, .9, { tight: 3, hold: 1 })); k.snare(.42, .9); },
+    pad4: k => { [523, 1047, 784, 1568, 1047, 2093].forEach((n, i) => k.tone('square', n, i * .06, .06, .26, { hold: 1, still: 1, side: i % 2 ? .7 : -.7 })); k.say([220, 330], 'OE', .36, .24, .5, { wob: [55, .8] }); },
+    pad5: k => { k.tone('sine', [300, 2600, 300], 0, .6, .4, { vib: [14, 200], side: [-.9, .9, -.9] }); k.tone('sawtooth', [150, 1300, 150], 0, .6, .16, { low: [1000, 7000, 800] }); },
+    pad6: k => { [659, 784, 988, 1319].forEach((n, i) => k.tone('square', n, i * .07, .1, .22, { hold: 1, still: 1 })); k.kick(.28, .9); chord(k, [659, 988, 1319], 'square', .28, .4, .3); },
+    pad7: k => { k.brass([392, 494, 587, 784], 0, .5, .5); k.kick(0, 1); k.boom(0, .8); k.crash(0, .3, .8); },
     // the power tricks of the stickers (power.js). Everything is timed to what you see.
     jetpack: k => { k.air([300, 1200], 0, .25, .5, { wob: [40, .6] }); k.air([700, 6500], .25, .65, .8, { in: .06 }); k.tone('sawtooth', [110, 900], .25, .65, .35, { many: 3, wob: [34, .5], low: [900, 6000] }); k.tone('sine', [2300, 350], 1.02, .44, .3, { vib: [12, 30] }); k.kick(1.47, 1); k.boom(1.47, 1); k.air([4000, 400], 1.47, .35, .7); },
     lightning: k => { k.air([9000, 1500], 0, .14, 1, { tight: .3 }); k.air([5000, 200], .1, 1, .8, { tight: .3, wob: [13, .5] }); k.boom(.16, .9); for (let i = 0; i < 9; i++) k.tone('square', [1400 + Math.random() * 1800, 300], .25 + i * .12, .07, .16, { dirt: 1, side: i % 2 ? .8 : -.8 }); k.tone('sawtooth', [120, 125], .2, 1.1, .24, { wob: [60, 1], dirt: 1, low: [4500, 1200] }); },
@@ -5759,7 +5780,7 @@ CM.voice = (input, save) => {
     pots: k => { [0, .15, .27, .39].forEach((t, i) => { k.tone('triangle', [1800, 1500, 2100, 2400][i], t, .3, .16); k.tone('sine', [1800, 1500, 2100, 2400][i] * 2.41, t, .2, .09); k.air(6000, t, .03, .3); }); },
   };
   SOUNDS.cloud = SOUNDS.cloudy;
-  const LEVEL = { ninja: .22, giant: .3, portal: 1.9, pinball: 2.2, balloon: 1.2, rocket: 0.79, ufo: 1.98, planet: 0.67, board: 0.84, shoe: 1.45, drum: 0.74, guitar: 0.71, boombox: 0.71, tape: 0.73, dragon: 0.45, dino: 0.45, monster: 1.66, robot: 2.26, ghost: 0.91, frog: 1.92, bee: 3.2, penguin: 1.66, panda: 0.94, octopus: 1.94, bowl: 3.0, butterfly: 3.2, cat: 0.77, snail: 2.34, page: 1.79, whale: 0.8, star: 3.2, rainbow: 3.2, diamond: 3.04, crown: 1.18, castle: 1.13, heart: 0.81, bulb: 1.89, mushroom: 2.47, camera: 3.2, burger: 0.96, pizza: 0.91, taco: 0.8, toast: 1.82, popcorn: 2.05, donut: 0.92, cupcake: 3.2, icecream: 3.2, banana: 0.76, pineapple: 1.24, melon: 1.12, candy: 3.2, gumballs: 2.45, fries: 0.9, snowman: 1.01, crab: 2.0, turtle: 1.45, fox: 0.71, strawberry: 0.96, controller: 1.78, plane: 1.38, duck: 0.45, egg: 3.2, sun: 1.47, flower: 0.91, pencil: 2.26, fish: 1.97, lips: 2.45, cloudy: 0.95, cactus: 0.83, palm: 2.12, easel: 1.93, pots: 3.14, cloud: 1.0 };      // how much louder or quieter, so all of them are about as loud (measured)
+  const LEVEL = { throw: 2, laser: 1.9, slash: 1.5,  ninja: .22, giant: .3, portal: 1.9, pinball: 2.2, balloon: 1.2, rocket: 0.79, ufo: 1.98, planet: 0.67, board: 0.84, shoe: 1.45, drum: 0.74, guitar: 0.71, boombox: 0.71, tape: 0.73, dragon: 0.45, dino: 0.45, monster: 1.66, robot: 2.26, ghost: 0.91, frog: 1.92, bee: 3.2, penguin: 1.66, panda: 0.94, octopus: 1.94, bowl: 3.0, butterfly: 3.2, cat: 0.77, snail: 2.34, page: 1.79, whale: 0.8, star: 3.2, rainbow: 3.2, diamond: 3.04, crown: 1.18, castle: 1.13, heart: 0.81, bulb: 1.89, mushroom: 2.47, camera: 3.2, burger: 0.96, pizza: 0.91, taco: 0.8, toast: 1.82, popcorn: 2.05, donut: 0.92, cupcake: 3.2, icecream: 3.2, banana: 0.76, pineapple: 1.24, melon: 1.12, candy: 3.2, gumballs: 2.45, fries: 0.9, snowman: 1.01, crab: 2.0, turtle: 1.45, fox: 0.71, strawberry: 0.96, controller: 1.78, plane: 1.38, duck: 0.45, egg: 3.2, sun: 1.47, flower: 0.91, pencil: 2.26, fish: 1.97, lips: 2.45, cloudy: 0.95, cactus: 0.83, palm: 2.12, easel: 1.93, pots: 3.14, cloud: 1.0 };      // how much louder or quieter, so all of them are about as loud (measured)
   // Where the sound comes from, and never too loud. The sound before it gets quieter.
   let c = null, all = null, last = null;
   let seen = [0, 0];
@@ -6046,7 +6067,7 @@ CM.voice = (input, save) => {
       CM.surprise.charge(count3, e.clientX || r.x + r.width / 2, e.clientY || r.y + r.height / 2, true);
       if (count3 === 3) { count3 = 0; lastClick = -9999; ready3 = true; setTimeout(() => { ready3 = false; if (!home.hidden) CM.surprise.show(); }, 550); }
     }
-    if (busy) return;
+    if (busy || CM.surprise.on) return;                                                        // in a surprise a click is for the surprise
     const still3 = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!round && !drawing && !still3) { it.trick = CM.power.go(it, box); setTimeout(() => { if (!CM.surprise.on) CM.boom.play(it.trick.stunt, { side }); }, 90); return; }                 // a power trick (power.js)
     const [frames, ms] = round ? [[{ scale: 1, opacity: 1 }, { scale: 1.6, opacity: 0, offset: .15 }, { scale: 0, opacity: 0, offset: .8 }, { scale: 1, opacity: 1 }], 2200] : TRICKS[tricks[trick]];   // a bubble pops and comes back
@@ -6284,11 +6305,12 @@ CM.voice = (input, save) => {
   exit.onclick = e => { e.stopPropagation(); stop(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && stage) { e.stopImmediatePropagation(); stop(); } }, true);       // only the surprise ends, Home stays open
 
+  let game = null;                                            // the surprise you can play that is on now (games.js)
   let ended = -9999;                                          // when the last one ended
   function clear() {
     if (stage) ended = performance.now();
     timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(frame); moves.forEach(m => m.cancel()); moves = [];
-    stage?.remove(); stage = null; exit.remove(); home.classList.remove('dancing');
+    stage?.remove(); stage = null; exit.remove(); home.classList.remove('dancing', 'gaming'); game = null;
   }
   function stop() { clear(); if (!quiet) CM.boom.hushClips(); hushMusic?.(); hushMusic = null; }
   const at = (s, what) => timers.push(setTimeout(() => { if (home.hidden) stop(); else if (stage) what(); }, s * 1000 * slow));
@@ -6305,7 +6327,7 @@ CM.voice = (input, save) => {
   }
   const shout = (text, must, big) => { if (!quiet) CM.home.shout(text, must, big); }, mine = big => !!CM.studio?.ready('show', big);       // mine: a person recorded these words (studio.js)
   // What the real people can say (features/people.js), next to the big words
-  const opening = n => `${INFO[n].hello}, t${INFO[n].title.slice(1)}!`;        // "Go go go, the Dragon Show!"
+  const opening = n => GAMES[n] ? `${INFO[n].hello}, ${INFO[n].title.toLowerCase()}` : `${INFO[n].hello}, t${INFO[n].title.slice(1)}!`;        // "Go go go, the Dragon Show!"
   const MORE = ['Go go go!', 'Power up!', 'Hurry up!', 'Level up!'], WIN = ['Congratulations!', 'You win!', 'New highscore!', 'Objective achieved!'];
   const TUNES = ['HIT', 'NES', 'PIZZA', 'SAX', 'STEEL'], ZIPS = ['laser1', 'laser5', 'phaseJump1', 'phaseJump3', 'phaserUp2', 'phaserUp6', 'phaserDown2', 'powerUp2', 'powerUp5', 'powerUp7', 'powerUp11', 'zapThreeToneUp', 'zapTwoTone', 'spaceTrash1', 'spaceTrash4', 'pepSound3'];
   const nth = () => NAMES.indexOf(stage?.dataset.show), clip = (name, vol) => { if (!quiet) CM.boom.clip(name, vol); };
@@ -6492,7 +6514,9 @@ CM.voice = (input, save) => {
     const [looks, colors, way] = TRAIL[stage.dataset.show] || TRAIL.magic, t = any(looks), kind = t === 'dot' ? { dot: true } : t === 'ring' ? { ring: true } : t === 'paper' ? {} : { t };
     bits.push({ x, y, r: between(8, 14), c: any(colors || ['#fff']), age: 0, spin: between(-5, 5), ...kind, ...WAYS[way](step++), ...more });
   }
+  const mouse = { x: 0, y: 0 };
   home.addEventListener('pointermove', e => {
+    mouse.x = e.clientX; mouse.y = e.clientY; if (stage?.dataset.game && !TRAIL[stage.dataset.show]) return;
     if (!stage || calm() || bits.length > 800 || Math.hypot(e.clientX - lastX, e.clientY - lastY) < 14) return;
     lastX = e.clientX; lastY = e.clientY; for (let i = 0; i < 2; i++) glitter(lastX + between(-10, 10), lastY + between(-10, 10));
   });
@@ -6508,12 +6532,12 @@ CM.voice = (input, save) => {
     stage.animate([{ scale: 1 }, { scale: 1.035, offset: .25 }, { scale: 1 }], { duration: 260 });
     shake(12, 350); sound(['bang', 'bang2', 'bang3'][kind], { side: x / innerWidth * 2 - 1 });
   }
-  /* The power meter (the maker: "make the surprises more cooler"). A click gives 1 power, a target 3. At 10 comes the MEGA BLAST.
+  /* The power meter (the maker: "make the surprises more cooler"). A click gives 1 power, a target 3. At 5 comes the MEGA BLAST (the maker: 5 clicks).
      Targets fly by while the show plays. The most explosions ever is kept in this browser. */
-  let blasts = 0, count = 0, power = 0, best = 0, meter = null; const FULL = 10;
+  let blasts = 0, count = 0, power = 0, best = 0, meter = null; const FULL = 5; let blastAt = -9999;
   try { best = +localStorage.getItem('cm9000guide2.blasts') || 0; } catch {}
   function gauge() { if (!meter?.isConnected) return; const [n, b] = meter.querySelectorAll('span'); n.textContent = `Explosions: ${count}`; b.textContent = count > best ? 'New record!' : best ? `Record: ${best}` : 'Click to blast!'; meter.querySelector('u b').style.scale = `${Math.min(1, power / FULL)} 1`; }
-  function score(n) { count++; power += n; if (power >= FULL) { power = 0; mega(); } gauge(); }
+  function score(n) { count++; power = Math.min(FULL, power + n); if (power >= FULL && performance.now() - blastAt > 1600) { blastAt = performance.now(); power = 0; mega(); } gauge(); }          // one blast at a time
   const plus = (text, x, y) => { const e = add('show-plus', text); e.style.left = Math.max(4, Math.min(innerWidth - 150, x - 50)) + 'px'; e.style.top = y - 30 + 'px'; e.animate([{ scale: 0 }, { scale: 1.3, offset: .2 }, { scale: 1, offset: .6 }, { translate: '0 -80px', opacity: 0 }], { duration: 900, fill: 'both' }).onfinish = () => e.remove(); };
   function target() {
     if (stage.querySelectorAll('.show-target').length > 2) return;
@@ -6538,6 +6562,7 @@ CM.voice = (input, save) => {
   }
   home.addEventListener('pointerdown', e => {
     if (!stage || calm() || e.target.closest('#home-exit, #home-voice')) return;
+    mouse.x = e.clientX; mouse.y = e.clientY; if (game) return game.down(e.clientX, e.clientY);
     for (let i = 0; i < 45; i++) { const a = Math.random() * 6.283, v = between(80, 460); glitter(e.clientX, e.clientY, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(8, 18), life: between(.8, 1.6) }); }
     const x = e.clientX, y = e.clientY; explode(x, y);
     if (!meter?.isConnected) return;                                                            // not during GO! and the last curtain
@@ -6772,6 +6797,43 @@ CM.voice = (input, save) => {
     if (count <= old) return words; best = count; try { localStorage.setItem('cm9000guide2.blasts', best); } catch {}
     return old ? words + ' New record!' : words;
   }
+  /* A surprise you can play (games.js): the big title, 15.5 seconds of game, and your score. About 21 seconds. */
+  const GAMES = {}, pics = {};
+  function img(name) {
+    if (!pics[name]) { pics[name] = new Image(); pics[name].src = 'data:image/svg+xml,' + encodeURIComponent(CM.mural.sticker(CM.mural.stickers[name]).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" ').replace('<g class="edge">', '<style>.edge,.edge *{stroke:#fff!important;stroke-width:24}</style><g class="edge">')); }
+    return pics[name];
+  }
+  function playGame(name) {
+    const W = innerWidth, H = innerHeight, info = INFO[name], LONG = 15.5, KEY = 'cm9000guide2.score.' + name; let got = 0, top = 0, over = false; try { top = +localStorage.getItem(KEY) || 0; } catch {}
+    stage.dataset.game = 'yes'; home.classList.add('gaming'); mouse.x = W / 2; mouse.y = H * .6; Object.keys(CM.mural.stickers).forEach(img);
+    if (!quiet) hushMusic = CM.boom.music(18.5, NAMES.indexOf(name)); tune(0); backdrop(info.scene, info.ink);
+    const small = info.hello + '!'; word(info.title, 1.9, true, small); shout(small, true, opening(name));
+    const how = add('show-how', info.how); how.animate([{ translate: '0 80px', opacity: 0 }, { translate: '0 0', opacity: 1, offset: .12 }, { translate: '0 0', opacity: 1, offset: .9 }, { opacity: 0 }], { duration: 4600, fill: 'both' }).onfinish = () => how.remove();
+    at(1.8, () => {
+      const cv = document.createElement('canvas'), k = Math.min(1, 1100 / W), g = cv.getContext('2d'); cv.className = 'show-game'; cv.width = W * k; cv.height = H * k; stage.append(cv);
+      const bar = add('show-power', '<p><span></span><span></span></p><u><b></b></u>'), fill = bar.querySelector('u b'); fill.style.transition = 'none';
+      const tell = () => { const [a, b] = bar.querySelectorAll('span'); a.textContent = `${info.score}: ${got}`; b.textContent = got > top && top ? 'New record!' : top ? `Record: ${top}` : 'Go!'; }; tell();
+      const kit = { W, H, mouse, img, at, sound, burst, firework, shake, ring, plus, boomAt: explode, say: (text, long = 1.1) => word(text, long, true), score: n => { got += n; tell(); }, miss: (x, y) => { burst(x, y, 10, 260, { colors: ['#fff'], bit: { dot: true } }); sound('throw'); } };
+      const run = GAMES[name](kit); game = { down: (x, y) => { if (!over) run.down(x, y); } };
+      let t = 0, last = performance.now();
+      const draw = now => {
+        if (!cv.isConnected) return; requestAnimationFrame(draw); const dt = Math.min(.05, (now - last) / 1000); last = now; if (over) return; t += dt; g.setTransform(k, 0, 0, k, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H); run.draw(g, dt, Math.min(LONG, t)); fill.style.scale = `${Math.max(0, 1 - t / LONG)} 1`;
+      };
+      requestAnimationFrame(draw);
+      at(LONG, () => {
+        over = true; game = null; run.end?.(); bar.remove(); cv.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 1.3 }], { duration: 500, fill: 'forwards' }); sound('finish', { other: 3 }); if (got) tune(11);
+        const win = got > top; if (win) { try { localStorage.setItem(KEY, got); } catch {} }
+        word(info.lines.at(-1), 3, true, WIN[NAMES.indexOf(name) % 4]); add('show-score', `${info.score}: ${got}` + (win && top ? '<br>New record!' : top ? `<br>Record: ${top}` : '')).animate([{ scale: 0 }, { scale: 1.2, offset: .7 }, { scale: 1 }], { duration: 500, delay: 500, fill: 'both' });
+        lines(11); fly(10, 1.2); cannons();
+      });
+      at(LONG + 3.4, stop);
+    });
+  }
+  // Puts a new one in the list. The words come at the end of the scripts (studio.js), so no recording gets lost.
+  function addGame(name, info, trail, run) {
+    NAMES.push(name); INFO[name] = { cast: ['star'], ...info, title: info.title }; TRAIL[name] = trail; GAMES[name] = run;
+    for (const l of [opening(name), ...info.lines]) if (!LINES.includes(l)) { LINES.push(l); LINE_OF[l] = info.title; }
+  }
   // One show on a clean stage. All of its pieces are gone when the next one starts.
   function play(name, then) {
     clear();
@@ -6780,7 +6842,8 @@ CM.voice = (input, save) => {
     const cv = document.createElement('canvas'); stage.append(cv); paint(cv);
     slow = 1;
     if (name === 'go') { word('GO!', .95, true); sound('star'); firework(innerWidth / 2, innerHeight / 2, 1.4); at(.9, then); return; }
-    home.append(exit); stage.style.setProperty('--ink', INFO[name].ink); at(.5, () => backdrop(INFO[name].scene, INFO[name].ink));
+    home.append(exit); stage.style.setProperty('--ink', INFO[name].ink); if (GAMES[name]) return playGame(name);
+    at(.5, () => backdrop(INFO[name].scene, INFO[name].ink));
     if (!quiet) hushMusic = CM.boom.music(18.5, NAMES.indexOf(name));
     const hello = INFO[name].hello + '!', open = curtain(hello, INFO[name].title); tune(0); at(.35, () => shout(hello, true, opening(name))); at(2, () => open.up());
     count = power = 0;
@@ -6796,11 +6859,18 @@ CM.voice = (input, save) => {
       });
     });
   }
+  let first = true;
   function next() {
-    try { if (!bag.length) { const kept = JSON.parse(localStorage.getItem('cm9000guide2.surprises')); bag = (kept?.bag || []).filter(n => NAMES.includes(n)); before = kept?.before || ''; } } catch {}
-    if (!bag.length) { bag = [...NAMES].sort(() => Math.random() - .5); if (bag.at(-1) === before) bag.reverse(); }      // all of them before one comes again
-    before = bag.pop(); try { localStorage.setItem('cm9000guide2.surprises', JSON.stringify({ bag, before })); } catch {}                 // also after the page was closed
+    if (!bag.length) order();
+    before = bag.pop(); try { localStorage.setItem('cm9000guide2.surprises2', JSON.stringify({ bag, before })); } catch {}                // also after the page was closed
     return before;
+  }
+  /* Which ones come next. All 30 come before one comes again. A game and a show take turns, and the very first time all the new games come first. */
+  function order() {
+    try { const kept = JSON.parse(localStorage.getItem('cm9000guide2.surprises2')); bag = (kept?.bag || []).filter(n => NAMES.includes(n)); before = kept?.before || ''; if (bag.length) return; if (kept) first = false; } catch {}
+    const mix = a => a.sort(() => Math.random() - .5), games = mix(NAMES.filter(n => GAMES[n])), shows = mix(NAMES.filter(n => !GAMES[n])), list = [];
+    if (first) list.push(...games.splice(0)); while (games.length || shows.length) { if (games.length) list.push(games.pop()); list.push(...shows.splice(0, Math.ceil(shows.length / (games.length + 1)))); }
+    first = false; if (list[0] === before) list.push(list.shift()); bag = list.reverse();                     // the last one in the bag comes first
   }
   // Returns true when a surprise starts. One that is still going isn't started again.
   function show(noSound = false, which) {
@@ -6838,7 +6908,182 @@ CM.voice = (input, save) => {
   };
   const LINES = [...NAMES.map(opening), 'ONE!', 'TWO!', 'THREE!', 'GO!', 'MISSION COMPLETED!'], LINE_OF = Object.fromEntries(NAMES.map(n => [opening(n), INFO[n].title]));
   for (const n of NAMES) for (const l of [...MIDDLE[n], INFO[n].line, INFO[n].last]) if (!LINES.includes(l)) { LINES.push(l); LINE_OF[l] = INFO[n].title; }
-  CM.surprise = { show, stop, charge, names: NAMES, trail: TRAIL, info: INFO, lines: LINES, lineOf: LINE_OF, get ended() { return ended; }, get count() { return count; }, get best() { return best; }, get on() { return !!stage; }, get bits() { return bits.length; } };
+  CM.surprise = { game: addGame, games: () => Object.keys(GAMES), show, stop, charge, names: NAMES, trail: TRAIL, info: INFO, lines: LINES, lineOf: LINE_OF, get ended() { return ended; }, get count() { return count; }, get best() { return best; }, get on() { return !!stage; }, get bits() { return bits.length; } };
+}
+
+</script>
+<script>
+/* SURPRISES YOU CAN PLAY (the maker, Dec 30: "more surprises", "don't make it keep repeating").
+   Each one is a different little game that takes about 20 seconds: no curtain and no dance, like the shows in surprise.js have.
+   CM.surprise.game(name, info, glitter, run) adds one. run(k) starts it and gives back { draw(g, dt, t), down(x, y), end() }:
+   draw is called for every picture (dt and t in seconds, t goes from 0 to 15.5), down when someone clicks, end when the time is up.
+   k has everything a game needs: W, H, mouse, img(sticker), score(n), sound, burst, firework, boomAt, shake, ring, plus, say (big words), at(seconds, what). */
+{
+  const rnd = (a, b) => a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], TAU = Math.PI * 2;
+  const FOOD = ['pizza', 'burger', 'taco', 'donut', 'melon', 'pineapple', 'strawberry', 'banana', 'icecream', 'cupcake', 'fries', 'popcorn', 'toast', 'egg'];
+  const NEON = ['#ff3df0', '#38d6ff', '#ffe03a', '#7dff5a', '#ff8a2a', '#a45cff'];
+  const pic = (g, i, x, y, z, turn = 0, sx = 1, sy = 1) => { g.save(); g.translate(x, y); g.rotate(turn); g.scale(sx, sy); g.drawImage(i, -z / 2, -z / 2, z, z); g.restore(); };
+  const game = CM.surprise.game;
+
+  // 1. A giant monster with a health bar. It throws fire at you. Clicks hit it.
+  game('boss', { hello: 'Power up', title: 'BOSS BATTLE!', how: 'Click the monster and the fireballs!', scene: 'storm', ink: '#c04bff', score: 'Hits', lines: ['HE IS ANGRY!', 'BOSS DEFEATED!'] }, [['⚔️', '💥'], 0, 'pop'], k => {
+    const { W, H } = k, z = Math.min(W * .75, H * .66), all = 30; let hp = all, hurt = 0, x = W / 2, y = H * .46, angry = false, dead = false, next = 1; const balls = [];
+    k.sound('giant');
+    const hit = n => { hp -= n; hurt = 1; if (!angry && hp < all / 2) { angry = true; k.say('HE IS ANGRY!'); k.sound('dragon'); k.shake(22); } if (hp <= 0 && !dead) { dead = true; k.say('BOSS DEFEATED!', 2); k.sound('mega'); for (let i = 0; i < 9; i++) k.at(i * .2, () => k.boomAt(x + rnd(-.4, .4) * z, y + rnd(-.4, .4) * z)); } };
+    return {
+      draw(g, dt, t) {
+        const fast = angry ? 2.4 : 1.5; x += (W / 2 + Math.sin(t * fast) * (W - z) * .42 - x) * Math.min(1, dt * 5); y = H * .47 + Math.sin(t * fast * 1.7) * H * .06; hurt = Math.max(0, hurt - dt * 4);
+        if (!dead) hit(dt * .9);                                                                // it also gets tired, so nobody can lose
+        next -= dt; if (next < 0 && !dead) { next = angry ? .55 : .95; balls.push({ x, y: y + z * .1, tx: rnd(.1, .9) * W, ty: rnd(.35, .85) * H, t: 0 }); k.sound('fireball', { side: x / W * 2 - 1 }); }
+        if (dead) { const q = Math.min(1, (this.gone = (this.gone || 0) + dt) / 1.8); g.globalAlpha = 1 - q; pic(g, k.img('monster'), x + rnd(-10, 10), y + q * H * .3, z * (1 - q * .5), q * 3); g.globalAlpha = 1; }
+        else { g.save(); g.shadowColor = angry ? '#ff2a2a' : '#c04bff'; g.shadowBlur = 40; pic(g, k.img('monster'), x + rnd(-hurt, hurt) * 14, y, z, Math.sin(t * fast * 2) * .09, 1 + hurt * .16, 1 - hurt * .13); g.restore(); if (angry) pic(g, k.img('crown'), x, y - z * .5, z * .3, Math.sin(t * 5) * .15); }
+        for (const b of balls) { b.t += dt / 1.5; const q = b.t * b.t, bx = b.x + (b.tx - b.x) * b.t, by = b.y + (b.ty - b.y) * b.t, r = 12 + q * Math.min(W, H) * .13; b.px = bx; b.py = by; b.r = r; const c = g.createRadialGradient(bx, by, 0, bx, by, r); c.addColorStop(0, '#fff'); c.addColorStop(.35, '#ffe03a'); c.addColorStop(.7, '#ff5a1e'); c.addColorStop(1, '#ff2a0000'); g.fillStyle = c; g.beginPath(); g.arc(bx, by, r, 0, TAU); g.fill(); }
+        for (let i = balls.length; i--;) if (balls[i].t >= 1) { const b = balls.splice(i, 1)[0]; k.shake(9); k.burst(b.px, b.py, 20, 380, { colors: ['#ffd12e', '#ff4b2e'], bit: { dot: true } }); }
+        const w = Math.min(560, W * .56), bx = 16, by = 18; g.fillStyle = '#000'; g.fillRect(bx - 5, by - 5, w + 10, 34); g.fillStyle = '#fff'; g.fillRect(bx - 2, by - 2, w + 4, 28); g.fillStyle = '#3a1030'; g.fillRect(bx, by, w, 24); g.fillStyle = angry ? '#ff2e4e' : '#7dff5a'; g.fillRect(bx, by, w * Math.max(0, hp / all), 24);
+      },
+      down(mx, my) {
+        const i = balls.findIndex(b => Math.hypot(b.px - mx, b.py - my) < b.r + 26);
+        if (i >= 0) { balls.splice(i, 1); k.boomAt(mx, my); k.plus('+2', mx, my); k.score(2); hit(1); return; }
+        if (!dead && Math.hypot(mx - x, my - y) < z * .52) { hit(1); k.score(1); k.sound('punch', { side: mx / W * 2 - 1 }); k.burst(mx, my, 26, 600, { colors: NEON, bit: { dot: true } }); k.ring(mx, my, .7); k.shake(6); } else k.miss(mx, my);
+      },
+    };
+  });
+
+  // 2. Food flies up. Move the mouse or a finger through it to slice it.
+  game('slice', { hello: 'Go go go', title: 'NINJA SLICE!', how: 'Move fast through the food to slice it!', scene: 'grid', ink: '#ff5a4e', score: 'Sliced', lines: ['COMBO!', 'NINJA MASTER!'] }, [['✦'], ['#fff'], 'drop'], k => {
+    const { W, H } = k, z = Math.min(W, H) * .2, food = [], parts = []; let trail = [], next = 0, combo = 0, last = -9, clock = 0;
+    const JUICE = { melon: '#ff4b5e', strawberry: '#ff3d5f', pineapple: '#ffd12e', banana: '#ffe680', icecream: '#ffb3d6' };
+    const cut = (f, a) => { f.cut = true; for (const s of [-1, 1]) parts.push({ ...f, s, a, vx: f.vx + Math.cos(a + Math.PI / 2) * 210 * s, vy: f.vy * .5 + Math.sin(a + Math.PI / 2) * 210 * s - 60, w: rnd(-5, 5), age: 0 }); k.score(1); k.sound('slash', { side: f.x / W * 2 - 1 }); k.burst(f.x, f.y, 24, 420, { colors: [JUICE[f.n] || any(['#ffb13a', '#ff8a2a', '#ffe0a0']), '#fff'], bit: { dot: true, fall: 700 } }); combo = clock - last < .45 ? combo + 1 : 1; last = clock; if (combo > 2) k.plus(combo + ' IN A ROW!', f.x, f.y - 40); if (combo === 3) k.say('COMBO!', .8); };
+    return {
+      draw(g, dt, t) {
+        clock = t; next -= dt; if (next < 0 && t < 14.3) { const n = t > 7 ? 3 : t > 3 ? 2 : 1; for (let i = 0; i < n; i++) { const x = rnd(.12, .88) * W, up = -Math.sqrt(2 * H * 1.05 * rnd(.62, .86) * H); food.push({ n: any(FOOD), x, y: H + z, vx: (W / 2 - x) * rnd(.1, .5), vy: up, r: 0, w: rnd(-4, 4) }); } k.sound('throw'); next = rnd(.55, .85); }
+        const G = H * 1.05, m = k.mouse; trail.push({ x: m.x, y: m.y, t }); trail = trail.filter(p => t - p.t < .16);
+        const a = trail.at(-2), b = trail.at(-1), fast = a && Math.hypot(b.x - a.x, b.y - a.y) > 5;
+        for (const f of food) { f.vy += G * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.w * dt; pic(g, k.img(f.n), f.x, f.y, z, f.r);
+          if (fast) { const dx = b.x - a.x, dy = b.y - a.y, q = Math.max(0, Math.min(1, ((f.x - a.x) * dx + (f.y - a.y) * dy) / (dx * dx + dy * dy))); if (Math.hypot(a.x + dx * q - f.x, a.y + dy * q - f.y) < z * .46) cut(f, Math.atan2(dy, dx)); } }
+        for (let i = food.length; i--;) if (food[i].cut || food[i].y > H + z * 1.5) food.splice(i, 1);
+        for (const f of parts) { f.age += dt; f.vy += G * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.turn = (f.turn || 0) + f.w * dt; g.save(); g.translate(f.x, f.y); g.rotate(f.turn + f.a); g.beginPath(); g.rect(-z, f.s < 0 ? -z : 0, z * 2, z); g.clip(); g.rotate(f.r - f.a); g.drawImage(k.img(f.n), -z / 2, -z / 2, z, z); g.restore(); }
+        for (let i = parts.length; i--;) if (parts[i].age > 2) parts.splice(i, 1);
+        if (trail.length > 1) for (const [w, c] of [[16, '#38d6ff88'], [7, '#fff']]) { g.strokeStyle = c; g.lineCap = 'round'; for (let i = 1; i < trail.length; i++) { g.lineWidth = w * i / trail.length; g.beginPath(); g.moveTo(trail[i - 1].x, trail[i - 1].y); g.lineTo(trail[i].x, trail[i].y); g.stroke(); } }
+      },
+      down(mx, my) { const f = food.find(f => Math.hypot(f.x - mx, f.y - my) < z * .55); if (f) cut(f, rnd(-1, 1)); },
+    };
+  });
+
+  // 3. All the stickers of Home fall down for real and pile up. A click blows them away.
+  game('gravity', { hello: 'Hurry up', title: 'GRAVITY SMASH!', how: 'Click to blow up the pile!', scene: 'warp', ink: '#38ffb0', score: 'Blasts', lines: ['ZERO GRAVITY!', 'BACK TO NORMAL!'] }, [['✦', '•'], ['#fff', '#7dff5a'], 'drop'], k => {
+    const { W, H } = k; let list = [...document.querySelectorAll('#home-stickers i')].map(e => { const b = e.getBoundingClientRect(); return { n: e.dataset.n, x: b.x + b.width / 2, y: b.y + b.height / 2, r: Math.max(e.offsetWidth, 30) * .5 }; }).filter(s => CM.mural.stickers[s.n] && s.x > 0 && s.x < W && s.y > 0 && s.y < H).sort((a, b) => b.r - a.r).slice(0, 60);
+    const big = Math.min(W, H) * .11; list = list.map((s, i) => ({ ...s, r: Math.max(s.r, big * (i < 8 ? .85 : .5)), hx: s.x, hy: s.y, vx: rnd(-60, 60), vy: rnd(-120, 0), a: 0, w: rnd(-2, 2) })); let zero = false, home = false, thud = 0; k.sound('shatter');
+    return {
+      draw(g, dt, t) {
+        if (t > 9.5 && !zero) { zero = true; k.say('ZERO GRAVITY!'); k.sound('portal'); for (const s of list) { s.vy = -rnd(60, 260); s.vx = rnd(-120, 120); s.w = rnd(-3, 3); } }
+        if (t > 13.8 && !home) { home = true; k.say('BACK TO NORMAL!', 1.4); k.sound('gold'); }
+        thud -= dt; const n = 2, d = Math.min(dt, .033) / n;
+        for (let q = 0; q < n; q++) {
+          for (const s of list) {
+            if (home) { s.vx = (s.hx - s.x) * 5; s.vy = (s.hy - s.y) * 5; s.a *= .93; } else if (!zero) s.vy += 1500 * d; else { s.vx *= .999; s.vy *= .999; }
+            s.x += s.vx * d; s.y += s.vy * d; s.a += s.w * d; if (home) continue;
+            if (s.x < s.r) { s.x = s.r; s.vx = Math.abs(s.vx) * .6; } if (s.x > W - s.r) { s.x = W - s.r; s.vx = -Math.abs(s.vx) * .6; } if (s.y < s.r && (zero || s.vy < 0)) { s.y = s.r; s.vy = Math.abs(s.vy) * .6; }
+            if (s.y > H - s.r) { if (s.vy > 500 && thud < 0) { thud = .16; k.sound('thud', { side: s.x / W * 2 - 1 }); k.shake(5); } s.y = H - s.r; s.vy = -Math.abs(s.vy) * (zero ? .8 : .36); s.vx *= .985; s.w = s.vx / s.r; }
+          }
+          if (!home) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j], dx = b.x - a.x, dy = b.y - a.y, min = (a.r + b.r) * .84, far = dx * dx + dy * dy; if (far >= min * min || !far) continue; const l = Math.sqrt(far), nx = dx / l, ny = dy / l, p = (min - l) * .5, ma = a.r * a.r, mb = b.r * b.r, A = mb / (ma + mb), B = 1 - A; a.x -= nx * p * 2 * A; a.y -= ny * p * 2 * A; b.x += nx * p * 2 * B; b.y += ny * p * 2 * B; const v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (v < 0) { const J = -v * 1.3; a.vx -= nx * J * A; a.vy -= ny * J * A; b.vx += nx * J * B; b.vy += ny * J * B; } }
+        }
+        for (const s of list) pic(g, k.img(s.n), s.x, s.y, s.r * 2.1, s.a);
+      },
+      down(mx, my) { k.score(1); k.boomAt(mx, my); for (const s of list) { const dx = s.x - mx, dy = s.y - my, l = Math.hypot(dx, dy) || 1, far = Math.min(W, H) * .6; if (l < far) { const p = (1 - l / far) * 1700; s.vx += dx / l * p; s.vy += dy / l * p - (zero ? 0 : 500); s.w = rnd(-12, 12); } } },
+    };
+  });
+
+  // 4. Rocks from space fly at you. A click shoots two lasers.
+  game('asteroids', { hello: 'Power up', title: 'ASTEROID BLASTER!', how: 'Click the rocks to shoot them!', scene: 'warp', ink: '#ff8a2a', score: 'Rocks', lines: ['HERE COMES THE BIG ONE!', 'SPACE HERO!'] }, [['•'], ['#ff8a2a', '#fff'], 'pop'], k => {
+    const { W, H } = k, rocks = [], shots = []; let next = .2, boss = null, bossed = false;
+    const shape = () => Array.from({ length: 11 }, (_, i) => [i / 11 * TAU, rnd(.72, 1.1)]);
+    const rock = (more = {}) => ({ x: rnd(-.42, .42) * W, y: rnd(-.36, .3) * H, z: 1, v: rnd(.34, .5), shape: shape(), a: 0, w: rnd(-2, 2), size: Math.min(W, H) * rnd(.13, .2), hp: 1, c: any(['#8a6a55', '#7a7390', '#9a5f4a']), ...more });
+    return {
+      draw(g, dt, t) {
+        next -= dt; if (next < 0 && t < 14) { next = Math.max(.32, .85 - t * .045); rocks.push(rock()); }
+        if (t > 8.5 && !bossed) { bossed = true; boss = rock({ x: 0, y: -H * .04, v: .17, size: Math.min(W, H) * .42, hp: 6, c: '#b0472e' }); rocks.push(boss); k.say('HERE COMES THE BIG ONE!', 1.2); k.sound('giant'); }
+        rocks.sort((a, b) => b.z - a.z);
+        for (const r of rocks) { r.z -= r.v * dt; r.a += r.w * dt; const q = 1 / (.12 + r.z * 1.4), px = W / 2 + r.x * q * .62, py = H / 2 + r.y * q * .62, s = r.size * q * .5; Object.assign(r, { px, py, s }); g.save(); g.translate(px, py); g.rotate(r.a); g.beginPath(); for (const [a, l] of r.shape) g.lineTo(Math.cos(a) * s * l, Math.sin(a) * s * l); g.closePath(); const c = g.createRadialGradient(-s * .3, -s * .3, s * .1, 0, 0, s * 1.1); c.addColorStop(0, '#ffe0b8'); c.addColorStop(.35, r.c); c.addColorStop(1, '#1a1020'); g.fillStyle = c; g.fill(); g.lineWidth = Math.max(2, s * .05); g.strokeStyle = r.hot > 0 ? '#ffe03a' : '#120a18'; g.stroke(); g.fillStyle = '#0005'; for (const [x, y, z] of [[.3, .2, .2], [-.35, .35, .14], [.05, -.42, .16]]) { g.beginPath(); g.arc(x * s, y * s, z * s, 0, TAU); g.fill(); } g.restore(); r.hot = (r.hot || 0) - dt; }
+        for (let i = rocks.length; i--;) if (rocks[i].z < 0) { if (rocks[i].s > 60) { k.shake(14); k.sound('thud'); } rocks.splice(i, 1); }
+        for (const s of shots) { s.t += dt; for (const x of [W * .06, W * .94]) { g.globalAlpha = Math.max(0, 1 - s.t * 5); g.lineCap = 'round'; for (const [w, c] of [[16, '#ff3d3d'], [6, '#fff']]) { g.lineWidth = w * (1 - s.t * 3); if (g.lineWidth <= 0) continue; g.strokeStyle = c; g.beginPath(); g.moveTo(x, H); g.lineTo(s.x, s.y); g.stroke(); } } g.globalAlpha = 1; } while (shots[0]?.t > .2) shots.shift();
+        const { x, y } = k.mouse, r = 26; g.strokeStyle = '#7dff5a'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, TAU); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(x + a * r * .6, y + b * r * .6); g.lineTo(x + a * r * 1.5, y + b * r * 1.5); } g.stroke();
+      },
+      down(mx, my) {
+        shots.push({ x: mx, y: my, t: 0 }); k.sound('laser', { side: mx / W * 2 - 1 }); const r = [...rocks].reverse().find(r => Math.hypot(r.px - mx, r.py - my) < r.s + 22); if (!r) return;
+        r.hot = .15; if (--r.hp > 0) { k.burst(mx, my, 18, 400, { colors: ['#ffd12e', '#ff4b2e'], bit: { dot: true } }); return; }
+        rocks.splice(rocks.indexOf(r), 1); k.boomAt(r.px, r.py); k.score(r === boss ? 5 : 1); k.plus(r === boss ? '+5' : '+1', mx, my); if (r === boss) { k.sound('mega'); k.shake(28); k.firework(W * .25, H * .3, 1.4); k.firework(W * .75, H * .3, 1.4); }
+      },
+    };
+  });
+
+  // 5. Fly through a tunnel of light. The mouse steers. Fly through the gold rings.
+  game('tunnel', { hello: 'Go go go', title: 'HYPER TUNNEL!', how: 'Move to steer through the gold rings!', scene: 'warp', ink: '#38d6ff', score: 'Rings', lines: ['FASTER!', 'LIGHT SPEED!'] }, [['•'], ['#38d6ff', '#ff3df0', '#fff'], 'swirl'], k => {
+    const { W, H } = k, R = Math.hypot(W, H) * .62, walls = Array.from({ length: 26 }, (_, i) => ({ z: i / 26, i })), rings = []; let cx = 0, cy = 0, next = .6, speed = .35, count = 26, told = 0, inrow = 0;
+    return {
+      draw(g, dt, t) {
+        const want = t > 10 ? 1.05 : t > 5 ? .72 : .45; speed += (want - speed) * dt; if (told < 1 && t > 5) { told = 1; k.say('FASTER!', .9); k.sound('jetpack'); } if (told < 2 && t > 10) { told = 2; k.say('LIGHT SPEED!', .9); k.sound('mega'); }
+        cx += ((k.mouse.x / W - .5) - cx) * Math.min(1, dt * 7); cy += ((k.mouse.y / H - .5) - cy) * Math.min(1, dt * 7);
+        const bend = z => [Math.sin(t * .8) * z * z * W * .22 + W / 2 - cx * W * .5 * z, Math.cos(t * .6) * z * z * H * .22 + H / 2 - cy * H * .5 * z], size = z => R / (1 + z * 9);
+        g.fillStyle = '#05030fe0'; g.fillRect(0, 0, W, H);
+        for (const w of walls) { w.z -= speed * dt; if (w.z < 0) { w.z += 1; w.i = count++; } } walls.sort((a, b) => b.z - a.z);
+        for (let q = 0; q < walls.length; q++) { const w = walls[q], [x, y] = bend(w.z), s = size(w.z), c = NEON[w.i % 6], turn = w.i * .08 + t * .25; g.strokeStyle = c; g.globalAlpha = Math.min(1, (1 - w.z) * 1.4); g.lineWidth = 2 + (1 - w.z) ** 3 * 16; g.beginPath(); for (let e = 0; e <= 8; e++) { const a = turn + e / 8 * TAU; g.lineTo(x + Math.cos(a) * s, y + Math.sin(a) * s); } g.stroke(); const n = walls[q + 1]; if (n && w.z > n.z) { const [x2, y2] = bend(n.z), s2 = size(n.z), t2 = n.i * .08 + t * .25; g.globalAlpha *= .4; g.lineWidth = 2; g.beginPath(); for (let e = 0; e < 8; e++) { const a = e / 8 * TAU; g.moveTo(x + Math.cos(a + turn) * s, y + Math.sin(a + turn) * s); g.lineTo(x2 + Math.cos(a + t2) * s2, y2 + Math.sin(a + t2) * s2); } g.stroke(); } } g.globalAlpha = 1;
+        next -= dt; if (next < 0 && t < 14.6) { next = .95 / (.55 + speed); rings.push({ z: 1, x: rnd(-.33, .33) * W, y: rnd(-.3, .3) * H }); }
+        for (const r of rings) { const before = r.z; r.z -= speed * 1.1 * dt; const near = 1 - r.z, q = near * near, [bx, by] = bend(Math.max(0, r.z)), x = bx + r.x * q, y = by + r.y * q, s = Math.min(W, H) * .2 * (.08 + q); g.lineWidth = 3 + q * 14; g.strokeStyle = '#7a4a00'; g.beginPath(); g.arc(x, y, s, 0, TAU); g.stroke(); g.lineWidth *= .6; g.strokeStyle = '#ffe03a'; g.stroke();
+          if (before > .04 && r.z <= .04) { if (Math.hypot(x - k.mouse.x, y - k.mouse.y) < s * 1.25) { k.score(1); k.sound('gate', { step: Math.min(7, ++inrow) }); k.burst(x, y, 40, 800, { colors: ['#ffe03a', '#fff', '#ffb400'], bit: { dot: true } }); k.ring(x, y, 1.6); if (inrow > 2) k.plus(inrow + ' IN A ROW!', x, y); } else inrow = 0; } }
+        while (rings[0]?.z < -.02) rings.shift();
+        const { x, y } = k.mouse, s = Math.min(W, H) * .15; pic(g, k.img('rocket'), x, y, s, cx * 1.2 + Math.sin(t * 9) * .04); k.burst(x, y + s * .42, 2, 90, { colors: ['#ffd12e', '#ff8a2a', '#38d6ff'], bit: { dot: true, life: .4, fall: 700 } });
+      },
+      down(mx, my) { k.sound('laser', { side: mx / W * 2 - 1 }); k.burst(mx, my, 24, 600, { colors: NEON, bit: { dot: true } }); },
+    };
+  });
+
+  // 6. Paint with light. Everything is copied 10 times, like in a kaleidoscope.
+  game('mirror', { hello: 'Level up', title: 'LASER MIRROR!', how: 'Move to paint with light, and click!', scene: 'grid', ink: '#ff3df0', score: 'Light bombs', lines: ['MORE POWER!', 'MASTERPIECE!'] }, [['✦'], NEON, 'still'], k => {
+    const { W, H } = k, cv = document.createElement('canvas'), p = cv.getContext('2d'), N = 10, X = W / 2, Y = H / 2; cv.width = W; cv.height = H; let mx = 0, my = 0, ax = 0, ay = 0, hue = 0, told = false, first = true; const blooms = [];
+    const each = f => { for (let i = 0; i < N; i++) for (const s of [1, -1]) { p.save(); p.translate(X, Y); p.rotate(i / N * TAU); p.scale(1, s); f(); p.restore(); } };
+    const stroke = (x1, y1, x2, y2, w, h) => each(() => { p.lineCap = 'round'; for (const [q, c] of [[w * 3, `hsl(${h} 100% 55% / .07)`], [w, `hsl(${h} 100% 62%)`], [w * .35, '#fff']]) { p.lineWidth = q; p.strokeStyle = c; p.beginPath(); p.moveTo(x1, y1); p.lineTo(x2, y2); p.stroke(); } });
+    return {
+      draw(g, dt, t) {
+        if (t > 7 && !told) { told = true; k.say('MORE POWER!', 1); k.sound('lightning'); }
+        p.globalCompositeOperation = 'destination-out'; p.fillStyle = `rgba(0,0,0,${Math.min(.3, dt * 3.2)})`; p.fillRect(0, 0, W, H); p.globalCompositeOperation = 'source-over'; hue += dt * 70;
+        const x = k.mouse.x - X, y = k.mouse.y - Y, far = Math.min(W, H) * (told ? .6 : .42), bx = Math.cos(t * 1.7) * far * Math.sin(t * .93), by = Math.sin(t * 2.3) * far * Math.cos(t * .61);
+        if (!first) { if (Math.hypot(x - mx, y - my) > 1) stroke(mx, my, x, y, told ? 9 : 6, hue); stroke(ax, ay, bx, by, told ? 7 : 4, hue + 160); } first = false; mx = x; my = y; ax = bx; ay = by;
+        for (const b of blooms) { b.t += dt; const r = b.t * Math.min(W, H) * .5; each(() => { p.strokeStyle = `hsl(${b.h + b.t * 200} 100% 60% / ${Math.max(0, 1 - b.t) * .3})`; p.lineWidth = 5; p.beginPath(); p.arc(b.x, b.y, r * .5, 0, TAU); p.stroke(); }); } while (blooms[0]?.t > 1) blooms.shift();
+        g.fillStyle = '#07040fe8'; g.fillRect(0, 0, W, H); g.drawImage(cv, 0, 0); g.save(); g.translate(X, Y); g.rotate(t * .3); g.scale(.45, .45); g.globalAlpha = .4; g.globalCompositeOperation = 'lighter'; g.drawImage(cv, -X, -Y); g.restore();
+      },
+      down(x, y) { blooms.push({ x: x - X, y: y - Y, t: 0, h: hue }); if (blooms.length > 5) blooms.shift(); k.score(1); k.sound(any(['bang2', 'bang3', 'gate']), { side: x / W * 2 - 1 }); k.firework(x, y, 1); k.firework(W - x, H - y, 1); k.shake(6); },
+    };
+  });
+
+  // 7. Eight giant buttons of light. Every one makes another cool sound.
+  game('pads', { hello: 'Level up', title: 'BEAT MACHINE!', how: 'Click the pads to make your own beat!', scene: 'grid', ink: '#7dff5a', score: 'Beats', lines: ['DROP IT!', 'YOU ARE THE DJ!'] }, [['♫', '♪'], NEON, 'float'], k => {
+    const { W, H } = k, cols = W > H ? 4 : 2, rows = 8 / cols, top = 70, low = 84, gap = 14, w = (W - gap * (cols + 1)) / cols, h = (H - top - low - gap * (rows - 1)) / rows, who = ['drum', 'boombox', 'guitar', 'tape', 'robot', 'ufo', 'controller', 'dragon'], lit = Array(8).fill(0); let told = false;
+    const at = i => [gap + (i % cols) * (w + gap), top + Math.floor(i / cols) * (h + gap)];
+    return {
+      draw(g, dt, t) {
+        if (t > 8 && !told) { told = true; k.say('DROP IT!', 1); k.sound('mega'); lit.fill(1); }
+        const beat = 1 - t * 2.2 % 1; g.fillStyle = '#05030fc0'; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 8; i++) { const [x, y] = at(i), c = ['#ff3df0', '#38d6ff', '#ffe03a', '#7dff5a', '#ff8a2a', '#a45cff', '#ff4b5e', '#3affc8'][i], q = lit[i] = Math.max(0, lit[i] - dt * 2.4); g.save(); g.translate(x + w / 2, y + h / 2); g.scale(1 + q * .07, 1 + q * .07); g.shadowColor = c; g.shadowBlur = 10 + q * 50; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 22); g.globalAlpha = .28 + q * .72 + ((i + Math.floor(t * 2.2)) % 4 === 0 ? beat * .25 : 0); g.fillStyle = c; g.fill(); g.globalAlpha = 1; g.shadowBlur = 0; g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); const z = Math.min(w, h) * (.62 + beat * .05 + q * .25); g.rotate(q * (i % 2 ? .4 : -.4)); g.drawImage(k.img(who[i]), -z / 2, -z / 2, z, z); g.restore(); }
+      },
+      down(mx, my) { for (let i = 0; i < 8; i++) { const [x, y] = at(i); if (mx > x && mx < x + w && my > y && my < y + h) { lit[i] = 1; k.score(1); k.sound('pad' + i, { side: (i % cols) / (cols - 1) * 1.4 - .7 }); k.burst(mx, my, 22, 520, { colors: NEON, bit: { dot: true } }); k.ring(mx, my, .8); k.shake(4); } } },
+    };
+  });
+
+  // 8. Bombs everywhere. Tap them before the ring is empty. The ones you miss go KABOOM, and that is also cool.
+  game('bombs', { hello: 'Hurry up', title: 'BOMB SQUAD!', how: 'Click the bombs before they blow up!', scene: 'embers', ink: '#ff4b2e', score: 'Saved', lines: ['SO MANY BOMBS!', 'YOU SAVED EVERYONE!'] }, [['✦', '🔥'], ['#ffd12e'], 'drop'], k => {
+    const { W, H } = k, r = Math.min(W, H) * .085, list = []; let next = .1, told = false;
+    return {
+      draw(g, dt, t) {
+        if (t > 8 && !told) { told = true; k.say('SO MANY BOMBS!', 1); k.sound('giant'); }
+        next -= dt; if (next < 0 && t < 13.4) { next = told ? .36 : .72; for (let i = 0; i < 20; i++) { const x = rnd(r * 2, W - r * 2), y = rnd(80 + r * 2, H - 100 - r); if (list.every(b => Math.hypot(b.x - x, b.y - y) > r * 2.8)) { list.push({ x, y, t: 0, long: told ? 2 : 2.7, a: rnd(-.3, .3) }); k.sound('fuse', { side: x / W * 2 - 1 }); break; } } }
+        for (const b of list) { b.t += dt; const q = b.t / b.long, pop = Math.min(1, b.t * 6), s = r * pop * (1 + Math.sin(b.t * (6 + q * 22)) * .06 * (1 + q)); g.save(); g.translate(b.x + (q > .7 ? rnd(-3, 3) : 0), b.y); g.rotate(b.a); g.strokeStyle = '#c98a4b'; g.lineWidth = r * .16; g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * .2, -s * 1.6, s * .75, -s * 1.5); g.stroke(); const c = g.createRadialGradient(-s * .35, -s * .35, s * .08, 0, 0, s); c.addColorStop(0, '#fff'); c.addColorStop(.25, q > .65 ? '#ff6a4e' : '#6a6a90'); c.addColorStop(1, q > .65 ? '#6a0a10' : '#12101e'); g.fillStyle = c; g.beginPath(); g.arc(0, 0, s, 0, TAU); g.fill(); g.lineWidth = 4; g.strokeStyle = '#000'; g.stroke(); g.fillStyle = '#ffe03a'; g.beginPath(); for (let i = 0; i < 16; i++) { const l = i % 2 ? r * .12 : r * rnd(.25, .42), a = i / 16 * TAU; g.lineTo(s * .75 + Math.cos(a) * l, -s * 1.5 + Math.sin(a) * l); } g.fill(); g.restore(); g.lineWidth = 8; g.strokeStyle = '#0008'; g.beginPath(); g.arc(b.x, b.y, r * 1.35, 0, TAU); g.stroke(); g.lineWidth = 6; g.strokeStyle = q > .65 ? '#ff3d3d' : '#7dff5a'; g.beginPath(); g.arc(b.x, b.y, r * 1.35, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - q)); g.stroke(); }
+        for (let i = list.length; i--;) if (list[i].t > list[i].long) { const b = list.splice(i, 1)[0]; k.boomAt(b.x, b.y); k.shake(16); }
+      },
+      down(mx, my) { const i = list.findIndex(b => Math.hypot(b.x - mx, b.y - my) < r * 1.5); if (i < 0) return k.miss(mx, my); const b = list.splice(i, 1)[0]; k.score(1); k.sound('hit', { side: mx / W * 2 - 1 }); k.plus('SAVED!', b.x, b.y); k.burst(b.x, b.y, 30, 480, { colors: ['#7dff5a', '#fff', '#3affc8'], bit: { dot: true } }); k.ring(b.x, b.y, .9); },
+      end() { list.length = 0; },
+    };
+  });
 }
 
 </script>
