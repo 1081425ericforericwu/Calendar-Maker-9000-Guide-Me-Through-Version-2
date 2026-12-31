@@ -1,0 +1,5 @@
+# Netlify: the website is index.html, and netlify/functions/claude.mjs is the small server that talks to Claude.
+[build]
+  command = "mkdir -p dist && cp index.html dist/"
+  publish = "dist"
+  functions = "netlify/functions"

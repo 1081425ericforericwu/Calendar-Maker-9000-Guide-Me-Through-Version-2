@@ -1,0 +1,6 @@
+{
+  "name": "calendar-maker-9000",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@anthropic-ai/sdk": "1.25.0" }
+}
