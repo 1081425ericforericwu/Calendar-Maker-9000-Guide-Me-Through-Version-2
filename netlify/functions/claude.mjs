@@ -1,16 +1,22 @@
 // The small server between Calendar Maker 9000 and Claude. The website asks here, and this asks Claude.
 // Secrets live only in Netlify's environment variables, never in this file or in the website:
-//   FAMILY_CODE        the words people type once in the website, so strangers can't use up the credits. Without it nothing works.
+//   FAMILY_CODE        only if you want to pick the family code yourself: the words people type once in the website, so strangers can't use up the credits.
+//                      Without it, the code whose scrambled form is in SCRAMBLED below works. The words can't be read back from it.
 //   ANTHROPIC_API_KEY  only if you want to use your own Claude account. Otherwise Netlify's AI Gateway fills it in.
 //   CLAUDE_MODEL       only if you want another Claude model.
 import Anthropic from '@anthropic-ai/sdk';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const MAX = 120_000;                                       // letters in one question
 const reply = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const clean = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 const hash = s => createHash('sha256').update(s).digest();
-const same = (a, b) => timingSafeEqual(hash(clean(a)), hash(clean(b)));
+const SCRAMBLED = { salt: 'd453c132668d6e96c2679de079f86540', key: '6ebd8e08387104b1c84aafe4ad4ff82e2089d78d0c2157581c1189bcad7d307a' };
+const rightCode = typed => {
+  const own = clean(process.env.FAMILY_CODE), said = clean(typed).slice(0, 200);
+  if (own) return timingSafeEqual(hash(said), hash(own));
+  return timingSafeEqual(scryptSync(said, Buffer.from(SCRAMBLED.salt, 'hex'), 32, { N: 32768, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }), Buffer.from(SCRAMBLED.key, 'hex'));
+};
 
 function readJson(text) {
   const from = text.indexOf('{'), to = text.lastIndexOf('}');
@@ -19,14 +25,12 @@ function readJson(text) {
 }
 
 export default async req => {
-  const code = process.env.FAMILY_CODE;
-  if (req.method === 'GET') return reply(200, { claude: !!clean(code) });       // the website asks this first: is there a server here?
+  if (req.method === 'GET') return reply(200, { claude: true, key: !!process.env.ANTHROPIC_API_KEY });       // the website asks this first: is there a server here? (key: did Netlify give us one, only yes or no)
   if (req.method !== 'POST') return reply(405, { error: 'bad_request' });
-  if (!clean(code)) return reply(503, { error: 'not_set_up' });
 
   let body;
   try { body = await req.json(); } catch { return reply(400, { error: 'bad_request' }); }
-  if (!same(body?.code, code)) return reply(401, { error: 'wrong_code' });
+  if (!rightCode(body?.code)) return reply(401, { error: 'wrong_code' });
   if (typeof body.prompt !== 'string' || !body.prompt) return reply(400, { error: 'bad_request' });
   if (body.prompt.length > MAX) return reply(413, { error: 'too_long' });
 
