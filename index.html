@@ -1754,6 +1754,58 @@ window.CM = {};
 </script>
 <!-- One script per feature. Each thread edits only its own. -->
 <script>
+/* HOW PEOPLE REALLY TALK (the maker's idea): takes the extra words out before parseTalk (talk.js) looks for activities.
+   CM.plainTalk("Okay, so what I'm gonna do first is piano, and then I wanna do my homework")  ->  "piano, then homework"
+   It only takes words out and marks where a new activity starts. Times, days and lengths stay. */
+CM.plainTalk = words => {
+  const WHO = "(?:i|we|he|she|they|you|my (?:sister|brother|mom|dad|friend)|me and [a-z]+)";
+  const SOFT = "(?:really|also|just|probably|maybe|first|then|next|still|definitely|actually|like|kind of|kinda)";
+  const WILL = "(?:(?:'m|'re|'s| am| are| is|m)?\\s+(?:SOFT\\s+)*(?:gonna|going to(?! the\\b| my\\b| a\\b| school| bed| sleep| church| camp| grandma| [a-z]+'s\\b)|planning to|planning on|supposed to|about to|thinking of|thinking about|hoping to)|(?:'ll| will|'d| would|'d like| might| should| can| could| must)(?:\\s+SOFT)*(?:\\s+(?:like|love|have|need|want)\\s+to)?|\\s+(?:SOFT\\s+)*(?:want to|wanna|need to|have to|has to|wants to|needs to|gotta|got to|plan to|like to|get to|hope to))".replace(/SOFT/g, SOFT);
+  const FRAME = `${WHO}${WILL}(?:\\s+${SOFT})*`;
+  const DO = "(?:\\s+(?:be doing|do(?:ing)?|start(?:ing)?(?: off| out)?(?: with| by doing| by)|begin with|go do|have|be having|be|end(?: up)? with|finish (?:up |off )?with))?(?=\\s|$)";
+  const THING = "(?:thing|one|activity|part|plan)";
+  const re = (s, f = 'gi') => new RegExp(s, f);
+  // A place, a time or a day said in the middle: "what I'm gonna do at 3 is piano"
+  const keep = mid => ' ' + mid.replace(/\b(?:first|next|then|second|third|last|after that|later|now|also|for me|is|that|to do|do|be)\b/gi, ' ') + ' ';
+  let s = ' ' + String(words || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim() + ' ';
+
+  // Changing your mind: "at 3, no wait, at 4"
+  s = s.replace(/\b(?:at|for|on)\s+[\w:]+(?:\s*(?:am|pm|o'clock|minutes?|hours?))?[\s,]+(?:(?:no|oh|wait|sorry|actually|i mean|i meant|or rather)\b[\s,]*)+(?=(?:at|for|on)\s)/gi, ' ');
+  // Little words that mean nothing
+  s = s.replace(/\b(at|for|around|about|until|from|to)\s+(?:like|around|about|maybe)\s+(?=\d|an?\s|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon)/gi, '$1 ').replace(/\b(\d{1,2}(?::\d\d)?)\s*-?ish\b/gi, '$1');
+  s = s.replace(/\b(?:u+m+|u+h+|e+r+m*|h+m+|you know(?: what)?|i guess|i think(?: that)?|i don't know|i mean|let me (?:think|see)|let's see|or something(?: like that)?|or whatever|and stuff|basically|kind of|kinda|sort of)\b[\s,]*/gi, ' ');
+  s = s.replace(/[\s,.]*\b(?:and\s+)?(?:(?:that's|that is|that'll be|that will be)\s+(?:it|all|everything|my (?:day|plan))|i'm (?:all )?done|the end)\b(?:\s+for (?:today|now))?\s*[.!]*\s*$/i, ' ');
+  const START = "(?:okay|ok|alright|all right|so|well|yeah|yes|yep|oh|hey|hi|hello|claude|right|like|actually|anyway|now|please|cool|great)";
+  const starts = () => { s = s.replace(re(`(^|[.!?;,])\\s*(?:${START}\\b[\\s,]*)+(?=\\S)`), '$1 '); };
+  starts();
+
+  // "The first thing I'm gonna do is piano", "What I want to do first is piano", "My first activity is piano"
+  const IS = "(?:is(?:\\s+(?:going to be|gonna be|that|to|probably|just|like))*|'s|will be|would be|are)(?:\\s+(?:${W}))?".replace('${W}', `${FRAME}${DO}`);
+  s = s.replace(re(`\\b(?:and\\s+)?(?:then\\s+)?(?:the|my|our)\\s+(?:very\\s+)?(?:first|second|third|fourth|fifth|next|last|final|other|only)\\s+${THING}((?:\\s+(?!is\\b|will\\b|are\\b)[\\w':]+){0,9}?)\\s*(?:${IS})(?=\\s)`), (_, mid) => ', then ' + keep(mid.replace(re(`\\b(?:that\\s+|which\\s+)?${FRAME}${DO}`), ' ').replace(re(`\\b(?:that\\s+)?${WHO}(?:'m|'re)?\\b`), ' ')));
+  s = s.replace(re(`\\b(?:and\\s+)?(?:then\\s+)?(?:what|the thing|something)\\s+(?:that\\s+)?${FRAME}${DO}((?:\\s+(?!is\\b)[\\w':]+){0,7}?)\\s+(?:${IS})(?=\\s)`), (_, mid) => ', then ' + keep(mid));
+
+  // What comes after what: "after that", "next", "second", "finally". Then "I'm gonna do", with or without "and".
+  const after = "(?:(?:and|but)\\s+)?(?:then\\s+)?(?:right\\s+)?(?:after(?:\\s+(?:that|this|it|i'm done(?: with (?:that|it))?|i finish(?: (?:that|it))?|we finish))|afterwards?|next(?:\\s+up)?(?=\\s+(?:is|i|i'm|i'll|we|we're|we'll|let's|it's)\\b|\\s*,)|later on|secondly|thirdly|finally|lastly|last of all|to finish)\\b[\\s,]*(?:is\\s+)?(?:then\\s+)?";
+  s = s.replace(re(`(?:^|[\\s,.])${after}`), ' , then ');
+  s = s.replace(re(`(?:^|[,.])\\s*(?:and\\s+)?(?:then\\s+)?(?:first(?: of all| off)?|firstly|second|third|fourth|last)\\b[\\s,]*(?=\\S)(?!(?:grade|base|period|place|day|lunch|class|birthday)\\b)`), ' , then ');
+  s = s.replace(re(`(?:\\b(?:and|but|or|so)\\s+)?(?:\\bthen\\s+)?(?<!\\b(?:that|what|which|because|when|if|before|after|until|while|where|who|with)\\s)\\b${FRAME}${DO}`), ' , then ');
+  // "I'm going to the park", "I'm doing piano", "Can we do piano"
+  s = s.replace(re(`(?:\\b(?:and|but|so)\\s+)?(?:\\bthen\\s+)?(?<!\\b(?:that|what|which|because|when|if|before|after|until|while|where|who|with)\\s)\\b(?:i'm|i am|we're|we are|(?:can|could|may|shall|should) (?:i|we))\\s+(?:${SOFT}\\s+)*(?=(?:[a-z]+ing|do|have|play|go|start|practice|make|read|watch|eat)\\b)`), ' , then ');
+  s = s.replace(re(`(?:\\band\\s+)?(?:\\bthen\\s+)?\\b(?:let's|lets|let us)\\s+(?:${SOFT}\\s+)*(?:start(?: off)? with|begin with|do|have|also do)?(?=\\s)`), ' , then ');
+  s = s.replace(re(`(?:\\band\\s+)?(?:\\bthen\\s+)?\\b(?:it's|it is|it'll|it will)\\s+(?:gonna |going to )?(?:be\\s+)?(?:time (?:for|to)\\s+)?(?=[a-z])`), ' , then ');
+  s = s.replace(/\bthen\s+(?:it's|is|also|just|do|doing|start with|start off with|have|be|for|i|we)\s+(?=\S)(?!the dishes|the laundry)/gi, 'then ');
+  // "because ..." is not an activity, but it can hold a time
+  s = s.replace(/[\s,]*\b(?:because|cause|cuz|since|so that|so i can|so we can)\b(?![^,.;!?]*\d)[^,.;!?]*/gi, ' ');
+  starts();
+  // "do my homework" is "homework"; "some reading" is "reading"
+  s = s.replace(/(^|,|\bthen\b)\s*(?:do(?:ing)?|have|having)\s+(?!the\b|it\b|to\b)(?:(?:my|our|a|an|some|a little|a little bit of|a bit of)\s+)?(?=[a-z])/gi, '$1 ').replace(/(^|,|\bthen\b)\s*(?:some|a little bit of|a little|a bit of|my|our)\s+(?=[a-z]{3})/gi, '$1 ');
+  // Words left over at the end of an activity
+  s = s.replace(/\s+(?:first|next|too|as well|again please|please|thank you|thanks|okay|ok|right)(?=\s*(?:$|[,.!;]))/gi, ' ');
+  return s.replace(/(?:\s*,\s*(?:and\s+)?(?:then\b)?)+\s*,/g, ' ,').replace(/^[\s,]*(?:then\b)?[\s,]*/i, '').replace(/([.!?])\s*,\s*then\b/g, '$1 ').replace(/\s+,/g, ',').replace(/\s+/g, ' ').replace(/[\s,]+$/, '').trim();
+};
+
+</script>
+<script>
 /* COMPLICATED WISHES without Claude (the maker's idea): "Plan a fun Saturday", "I have a test on Friday. Give me time to study every day",
    "Grandma is coming at 2, so move everything in the way".
    CM.planner(words, tools) is called by own() in talk.js. It reads the wishes it knows, puts jobs in tools.jobs and words to say in tools.says,
@@ -2038,7 +2090,7 @@ const parseTalk = (() => {
   function parse(input) {
     const toks = [];
     const put = (kind, v) => ` \u27e6${kind}${toks.push(v) - 1}\u27e7 `;
-    let s = ' ' + String(input || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, '-').replace(/[\u27e6\u27e7]/g, '') + ' ';
+    let s = ' ' + String(CM.plainTalk?.(input) || input || '').replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, '-').replace(/[\u27e6\u27e7]/g, '') + ' ';
 
     // Spoken numbers, only where a time or length can be.
     s = s.replace(new RegExp(`\\b(at|from|to|until|till|by|around|about|for|past|between|and|-)(\\s+)(${NUMS})`, 'gi'), (_, p, sp, n) => p + sp + wordsToNum(n));
@@ -2219,7 +2271,7 @@ const parseTalk = (() => {
     let old;
     do {
       old = t;
-      t = t.replace(/^(?:and|then|also|so|um+|uh+|ok|okay|hey|hi|please|can you|could you|next|first|finally|lastly)\b[\s:-]*/i, '')
+      t = t.replace(/^(?:and|then|also|so|um+|uh+|ok|okay|hey|hi|please|can you|could you|next(?! week| month| to\b)|first(?! grade| day| base| period| aid| lunch)|finally|lastly)\b[\s:-]*/i, '')
         .replace(/^(?:add|put|make|schedule|set up)\s+(?=\S)(?!(?:up|on|away)\b)(?!(?:my |the |your |a )?(?:bed|lunch|dinner|breakfast|cookies|a mess|crafts?|art|lego)\b)(?:in\s+)?/i, '')
         .replace(/^(?:(?:i|we|he|she|they)(?:'ll| will)?|there(?:'s| is| are))\s+(?:(?:want|need|have|has|wants|needs|get|gets|would like)\s+)?(?:to\s+)?/i, '')
         .replace(/^[A-Z][a-z]+\s+(?:has|needs|wants)\s+(?:to\s+)?(?=\S)/, '')
@@ -2944,6 +2996,8 @@ ${words}`;
   let dictation = null, listening = false, stopNow = null, before = '', said = '';
   const NO_MIC = 'The microphone isn’t working here, but you can type instead.';
 
+  const BLOCKED = 'The microphone is turned off for this website. Click the little picture next to the web address, turn on Microphone, then tap Talk again. You can type too.';
+
   const showWords = guess => { text.value = [before, said, guess].map(x => (x || '').trim()).filter(Boolean).join(' '); keepDraft(); };
   function setListening(on) {
     listening = on;
@@ -2985,7 +3039,8 @@ ${words}`;
       showWords(guess);
     };
     r.onerror = e => {
-      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(e.error)) { ended(NO_MIC); if (e.error !== 'audio-capture') mic.hidden = !dictation; }
+      if (['not-allowed', 'service-not-allowed'].includes(e.error)) ended(BLOCKED);
+      else if (e.error === 'audio-capture') ended(NO_MIC);
       else if (e.error === 'network') ended('The microphone needs the internet. You can type your plan.');
     };
     r.onend = () => { onEnd(); ended(); };
@@ -4935,7 +4990,7 @@ CM.voice = (input, save) => {
     const ended = new Promise(done => { over = done; });
     r.lang = 'en-US'; r.continuous = true; r.interimResults = true;
     r.onresult = e => { said = guess = ''; for (const res of e.results) if (res.isFinal) said += ' ' + res[0].transcript; else guess += ' ' + res[0].transcript; heard(); };
-    r.onerror = e => { if (['not-allowed', 'service-not-allowed'].includes(e.error)) { b.hidden = !dictation; end('Type it here'); } };
+    r.onerror = e => { if (['not-allowed', 'service-not-allowed'].includes(e.error)) end('Microphone is off. Type it here'); };
     r.onend = () => { over(); if (!ending) end(); };
     begin();
     stop = () => { r.stop(); return Promise.race([ended, new Promise(done => setTimeout(done, 3000))]); };
@@ -5933,6 +5988,10 @@ CM.voice = (input, save) => {
     } catch {}
   }
   let trick = 0, count3 = 0, lastClick = -9999, ready3 = false;
+  // Inside a surprise (and just before and after it) a click anywhere is only an explosion: it never opens Calendars or Guide me through (the maker's idea).
+  home.addEventListener('click', e => {
+    if (e.target.closest('#home-guide, #home-cals, #home-back') && (ready3 || CM.surprise.on || performance.now() - CM.surprise.ended < 1000)) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
   home.addEventListener('click', e => {
     const drawing = e.target.closest('.art'), box = drawing || e.target.closest('#home-stickers i, #home-bubbles :is(i, span)');
     if (!box) return;
@@ -6086,9 +6145,11 @@ CM.voice = (input, save) => {
   // The Exit button of a surprise (the maker's idea). The Escape key does the same.
   const exit = Object.assign(document.createElement('button'), { id: 'home-exit', type: 'button', textContent: 'Exit' });
   exit.onclick = e => { e.stopPropagation(); stop(); };
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && exit.isConnected) { e.stopImmediatePropagation(); stop(); } }, true);       // only the surprise ends, Home stays open
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && stage) { e.stopImmediatePropagation(); stop(); } }, true);       // only the surprise ends, Home stays open
 
+  let ended = -9999;                                          // when the last one ended
   function clear() {
+    if (stage) ended = performance.now();
     timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(frame); moves.forEach(m => m.cancel()); moves = [];
     stage?.remove(); stage = null; exit.remove(); home.classList.remove('dancing');
   }
@@ -6309,7 +6370,7 @@ CM.voice = (input, save) => {
     shake(12, 350); sound('bang', { side: x / innerWidth * 2 - 1 });
   }
   home.addEventListener('pointerdown', e => {
-    if (!stage || calm() || e.target.closest('button')) return;
+    if (!stage || calm() || e.target.closest('#home-exit, #home-voice')) return;
     for (let i = 0; i < 45; i++) { const a = Math.random() * 6.283, v = between(80, 460); glitter(e.clientX, e.clientY, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(8, 18), life: between(.8, 1.6) }); }
     explode(e.clientX, e.clientY);
   });
@@ -6598,7 +6659,7 @@ CM.voice = (input, save) => {
   };
   const LINES = [...NAMES.map(opening), 'ONE!', 'TWO!', 'THREE!', 'GO!', 'MISSION COMPLETED!'], LINE_OF = Object.fromEntries(NAMES.map(n => [opening(n), INFO[n].title]));
   for (const n of NAMES) for (const l of [...MIDDLE[n], INFO[n].line, INFO[n].last]) if (!LINES.includes(l)) { LINES.push(l); LINE_OF[l] = INFO[n].title; }
-  CM.surprise = { show, stop, charge, names: NAMES, trail: TRAIL, info: INFO, lines: LINES, lineOf: LINE_OF, get on() { return !!stage; }, get bits() { return bits.length; } };
+  CM.surprise = { show, stop, charge, names: NAMES, trail: TRAIL, info: INFO, lines: LINES, lineOf: LINE_OF, get ended() { return ended; }, get on() { return !!stage; }, get bits() { return bits.length; } };
 }
 
 </script>
@@ -8047,11 +8108,12 @@ CM.clean = (input, rate) => {
     if (kept?.date) CM.views.show(kept.view, kept.date); else CM.views.draw();
     CM.views.scrollToDate();
     CM.emit('ready');
+    if (!kept?.date || kept.home) CM.home.open();              // the website starts on Home (the maker's idea)
     if (kept?.draft) CM.editor.open(kept.draft);
   };
   // When a new version goes online, keep your place and what you were typing.
   const hot = window.claude?.hot;
-  hot?.snapshot?.(() => ({ view: CM.views.view, date: CM.views.date, draft: CM.editor.draft() }));
+  hot?.snapshot?.(() => ({ home: CM.home.isOpen(), view: CM.views.view, date: CM.views.date, draft: CM.editor.draft() }));
   if (hot?.ready) hot.ready(start); else start(hot?.data);
 }
 
